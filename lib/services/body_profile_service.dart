@@ -29,6 +29,15 @@ class BodyProfileService {
     }, SetOptions(merge: true));
   }
 
+  /// Name chosen by the user (users/{uid}.displayName, set at sign-up).
+  Future<String?> loadDisplayName(String uid) async {
+    final value = (await _user(uid).get()).data()?['displayName'];
+    return value is String && value.trim().isNotEmpty ? value.trim() : null;
+  }
+
+  Future<void> saveDisplayName(String uid, String name) => _user(uid)
+      .set({'displayName': name.trim()}, SetOptions(merge: true));
+
   /// Newest first.
   Stream<List<BodyWeightEntry>> watchWeights(String uid) => _weights(uid)
       .orderBy('data', descending: true)

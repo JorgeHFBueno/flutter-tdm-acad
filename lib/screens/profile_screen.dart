@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -19,6 +20,7 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   late final BodyProfileService _service =
       widget.service ?? BodyProfileService();
+  final _nameController = TextEditingController();
   final _heightController = TextEditingController();
   final _dateFormat = DateFormat('dd/MM/yyyy');
   DateTime? _birthDate;
@@ -30,9 +32,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _service.watchProfile(widget.uid).first.then((profile) {
+    Future.wait([
+      _service.watchProfile(widget.uid).first,
+      _service.loadDisplayName(widget.uid),
+    ]).then((results) {
       if (!mounted) return;
+      final profile = results[0] as BodyProfile;
+      final name = results[1] as String?;
       setState(() {
+        _nameController.text =
+            name ?? FirebaseAuth.instance.currentUser?.displayName ?? '';
         _birthDate = profile.birthDate;
         _sex = profile.sex;
         _goal = profile.goal;
@@ -47,6 +56,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   void dispose() {
+    _nameController.dispose();
     _heightController.dispose();
     super.dispose();
   }
@@ -67,6 +77,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _save() async {
+    final name = _nameController.text.trim();
+    if (name.isEmpty || name.length > 40) {
+      _showSnackBar('Informe seu nome (até 40 caracteres).');
+      return;
+    }
     final heightText = _heightController.text.trim();
     final height = heightText.isEmpty ? null : parseDecimal(heightText);
     if (heightText.isNotEmpty &&
@@ -85,6 +100,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           goal: _goal,
         ),
       );
+      await _service.saveDisplayName(widget.uid, name);
+      // Auth's name is what the Início greeting shows.
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null && user.displayName != name) {
+        await user.updateDisplayName(name);
+      }
       _showSnackBar('Perfil salvo.');
     } catch (_) {
       _showSnackBar('Erro ao salvar o perfil.');
@@ -200,6 +221,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 Text('Dados', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
+                TextField(
+                  controller: _nameController,
+                  textCapitalization: TextCapitalization.words,
+                  maxLength: 40,
+                  decoration: const InputDecoration(
+                    labelText: 'Nome',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.cake_outlined),

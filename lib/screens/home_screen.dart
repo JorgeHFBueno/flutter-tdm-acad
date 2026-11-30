@@ -34,9 +34,18 @@ class HomeScreen extends StatelessWidget {
     final content = ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(
-          'Bem-vindo, ${user.displayName ?? user.email ?? 'usuário'}',
-          style: theme.textTheme.headlineSmall,
+        // userChanges also fires when the name is edited in Perfil.
+        StreamBuilder<User?>(
+          stream: FirebaseAuth.instance.userChanges(),
+          initialData: user,
+          builder: (context, snapshot) {
+            final current = snapshot.data ?? user;
+            final name = current.displayName?.trim();
+            return Text(
+              'Bem-vindo, ${name == null || name.isEmpty ? current.email ?? 'usuário' : name}',
+              style: theme.textTheme.headlineSmall,
+            );
+          },
         ),
         const SizedBox(height: 4),
         Text(_todayLabel(), style: theme.textTheme.bodySmall),

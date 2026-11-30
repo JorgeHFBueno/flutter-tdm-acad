@@ -5,6 +5,7 @@ import 'app/appearance/app_content_frame.dart';
 import 'app/appearance/app_appearance_overlay.dart';
 import 'app/appearance/app_appearance_scope.dart';
 import 'app/appearance/app_theme_factory.dart';
+import 'app/update/app_update_banner.dart';
 import 'firebase_options.dart';
 import 'screens/auth.dart';
 import 'screens/workout_creation_screen.dart';
@@ -60,7 +61,9 @@ class MyApp extends StatelessWidget {
             builder: (context, child) {
               return AppAppearanceOverlay(
                 child: AppContentFrame(
-                  child: child ?? const SizedBox.shrink(),
+                  child: AppUpdateBanner(
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 ),
               );
             },

@@ -8,10 +8,12 @@ import 'package:flutter/services.dart';
 import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/machine_history_screen.dart';
+import 'screens/profile_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/workout_creation_screen.dart';
 import 'screens/workout_analysis_history_screen.dart';
 import 'screens/workout_list_screen.dart';
+import 'services/auth_service.dart';
 import 'services/notification_service.dart';
 
 class Menu2 extends StatefulWidget {
@@ -132,6 +134,17 @@ class _Menu2State extends State<Menu2> {
                       ),
                 ],
               ),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.person_outline),
+                title: const Text('Perfil'),
+                onTap: _openProfile,
+              ),
+              ListTile(
+                leading: const Icon(Icons.logout),
+                title: const Text('Sair'),
+                onTap: _confirmSignOut,
+              ),
             ],
           ),
         ),
@@ -148,6 +161,44 @@ class _Menu2State extends State<Menu2> {
       _currentIndex = index;
     });
     Navigator.of(context).pop();
+  }
+
+  void _openProfile() {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    Navigator.of(context).pop();
+    if (uid == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => ProfileScreen(uid: uid)),
+    );
+  }
+
+  Future<void> _confirmSignOut() async {
+    Navigator.of(context).pop();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Sair da conta?'),
+        content: Text(
+          FirebaseAuth.instance.currentUser?.email ?? 'Conta atual',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Sair'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await AuthService().signOut();
+    if (!mounted) return;
+    // The menu may sit on '/menu' (after saving a workout), outside the
+    // AuthScreen that swaps to login on its own.
+    Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
   }
 
   void _handleSystemBack() {
