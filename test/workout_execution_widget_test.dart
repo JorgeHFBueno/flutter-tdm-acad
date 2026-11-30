@@ -415,7 +415,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('set dialog uses steppers and records visible values',
+  testWidgets('set dialog steps weight by 5/10 and records visible values',
       (tester) async {
     final workout = Workout(
       id: 'workout-1',
@@ -435,13 +435,16 @@ void main() {
     await tester.tap(find.text('Adicionar serie'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(TextFormField), findsNothing);
-    expect(_inDialog('40,5 kg'), findsOneWidget);
+    final weightField = find.byKey(const Key('set-weight-field'));
+    expect(tester.widget<TextField>(weightField).controller!.text, '40,5');
     expect(_inDialog('12'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Aumentar peso'));
+    await tester.tap(find.byTooltip('Aumentar 5 kg'));
     await tester.pump();
-    expect(_inDialog('41,5 kg'), findsOneWidget);
+    expect(tester.widget<TextField>(weightField).controller!.text, '45,5');
+    await tester.tap(find.byTooltip('Diminuir 10 kg'));
+    await tester.pump();
+    expect(tester.widget<TextField>(weightField).controller!.text, '35,5');
     expect(find.textContaining('Serie 1:'), findsNothing);
 
     await tester.tap(find.byTooltip('Diminuir repeticoes'));
@@ -451,7 +454,90 @@ void main() {
     await tester.tap(find.text('Adicionar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Serie 1: 11 reps, 41,5 kg'), findsOneWidget);
+    expect(find.text('Serie 1: 11 reps, 35,5 kg'), findsOneWidget);
+  });
+
+  testWidgets('set dialog fits a narrow phone', (tester) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final workout = Workout(
+      id: 'workout-1',
+      name: 'Treino A',
+      ownerUid: 'user-1',
+      machineIds: const ['supino'],
+    );
+
+    await tester.pumpWidget(
+      _executionApp(
+        workout: workout,
+        machines: [_machine('supino', 'Supino reto', weightKg: 40)],
+      ),
+    );
+    await _completeWarmup(tester);
+
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar serie'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Aumentar 10 kg'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('set weight can be typed with a comma', (tester) async {
+    final workout = Workout(
+      id: 'workout-1',
+      name: 'Treino A',
+      ownerUid: 'user-1',
+      machineIds: const ['supino'],
+    );
+
+    await tester.pumpWidget(
+      _executionApp(
+        workout: workout,
+        machines: [_machine('supino', 'Supino reto', weightKg: 40)],
+      ),
+    );
+
+    await _completeWarmup(tester);
+    await tester.tap(find.text('Adicionar serie'));
+    await tester.pumpAndSettle();
+
+    final weightField = find.byKey(const Key('set-weight-field'));
+    await tester.enterText(weightField, '25,7');
+    await tester.pump();
+    await tester.tap(find.text('Adicionar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Serie 1: 12 reps, 25,7 kg'), findsOneWidget);
+  });
+
+  testWidgets('invalid typed weight blocks Adicionar', (tester) async {
+    final workout = Workout(
+      id: 'workout-1',
+      name: 'Treino A',
+      ownerUid: 'user-1',
+      machineIds: const ['supino'],
+    );
+
+    await tester.pumpWidget(
+      _executionApp(
+        workout: workout,
+        machines: [_machine('supino', 'Supino reto', weightKg: 40)],
+      ),
+    );
+
+    await _completeWarmup(tester);
+    await tester.tap(find.text('Adicionar serie'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('set-weight-field')), '');
+    await tester.pump();
+    final add = tester.widget<TextButton>(
+      find.widgetWithText(TextButton, 'Adicionar'),
+    );
+    expect(add.onPressed, isNull);
   });
 
   testWidgets('set steppers do not allow negative values', (tester) async {
@@ -473,12 +559,41 @@ void main() {
     await tester.tap(find.text('Adicionar serie'));
     await tester.pumpAndSettle();
 
-    expect(_inDialog('0 kg'), findsOneWidget);
-    final decreaseWeight = tester.widget<OutlinedButton>(
-      find.widgetWithText(OutlinedButton, '-').first,
-    );
-    expect(decreaseWeight.onPressed, isNull);
+    final weightField = find.byKey(const Key('set-weight-field'));
+    expect(tester.widget<TextField>(weightField).controller!.text, '0');
+    for (final symbol in ['<<', '<']) {
+      final decrease = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, symbol).first,
+      );
+      expect(decrease.onPressed, isNull);
+    }
     expect(find.text('-1'), findsNothing);
+  });
+
+  testWidgets('effort dialog leaves "not done" reasons to the end',
+      (tester) async {
+    final workout = Workout(
+      id: 'workout-1',
+      name: 'Treino A',
+      ownerUid: 'user-1',
+      machineIds: const ['supino'],
+    );
+
+    await tester.pumpWidget(
+      _executionApp(
+        workout: workout,
+        machines: [_machine('supino', 'Supino reto', weightKg: 40)],
+      ),
+    );
+
+    await _completeWarmup(tester);
+    await _addFocusedSet(tester);
+    await tester.tap(find.text('Concluir exercicio'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Percepcao de esforco'), findsOneWidget);
+    expect(find.text('Adequado'), findsOneWidget);
+    expect(find.textContaining('Não realizado'), findsNothing);
   });
 
   testWidgets('maximum CRT overlay does not block workout interaction',

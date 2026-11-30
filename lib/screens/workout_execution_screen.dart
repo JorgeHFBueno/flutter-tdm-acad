@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../components/ui/stat_value.dart';
 import '../components/ui/status_tag.dart';
 import '../components/ui/app_panel.dart';
@@ -1036,18 +1037,14 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
     if (reps < 0) reps = 0;
     if (weightKg < 0) weightKg = 0;
     var isRegistering = false;
+    // Null while the typed weight is not a number.
+    double? typedWeight = weightKg;
 
     await showDialog(
       context: context,
       builder: (ctx) {
         return StatefulBuilder(
           builder: (dialogContext, setDialogState) {
-            void updateWeight(double delta) {
-              if (!Navigator.of(dialogContext).mounted) return;
-              setDialogState(() {
-                weightKg = (weightKg + delta).clamp(0, double.maxFinite);
-              });
-            }
 
             void updateReps(int delta) {
               if (!Navigator.of(dialogContext).mounted) return;
@@ -1064,14 +1061,10 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
                   if (bodyweight)
                     const Text('Peso do corpo')
                   else
-                    _SetStepper(
-                      label: 'Peso',
-                      value: formatKg(weightKg, perSide: perSide),
-                      decrementTooltip: 'Diminuir peso',
-                      incrementTooltip: 'Aumentar peso',
-                      onDecrement:
-                          weightKg <= 0 ? null : () => updateWeight(-1),
-                      onIncrement: () => updateWeight(1),
+                    _WeightInput(
+                      initialKg: weightKg,
+                      unit: perSide ? 'kg/lado' : 'kg',
+                      onChanged: (kg) => setDialogState(() => typedWeight = kg),
                     ),
                   const SizedBox(height: 16),
                   _SetStepper(
@@ -1092,7 +1085,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
                   child: const Text('Cancelar'),
                 ),
                 TextButton(
-                  onPressed: isRegistering || reps <= 0
+                  onPressed: isRegistering || reps <= 0 || typedWeight == null
                       ? null
                       : () {
                           setDialogState(() => isRegistering = true);
@@ -1101,7 +1094,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
                             ExerciseSet(
                               setNumber: currentSets.length + 1,
                               reps: reps,
-                              weightKg: weightKg,
+                              weightKg: typedWeight!,
                             ),
                           ]);
                           Navigator.of(dialogContext).pop();
@@ -1160,7 +1153,14 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
     if (_isCompletingExercise || entry.execution.completed) return;
     setState(() => _isCompletingExercise = true);
     final execution = entry.execution;
-    String? selectedEffort = execution.perceivedEffort;
+    // "Não realizado" reasons are asked when the workout ends, not here.
+    final options = PerceivedEffort.options
+        .where((option) => !PerceivedEffort.isSkipped(option.value))
+        .toList(growable: false);
+    String? selectedEffort =
+        options.any((option) => option.value == execution.perceivedEffort)
+            ? execution.perceivedEffort
+            : null;
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) {
@@ -1171,7 +1171,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  children: PerceivedEffort.options
+                  children: options
                       .map(
                         (option) => RadioListTile<String>(
                           title: Text(option.label),
@@ -1821,7 +1821,7 @@ class _SetStepper extends StatelessWidget {
         Row(
           children: [
             _StepperButton(
-              label: '-',
+              label: '<',
               tooltip: decrementTooltip,
               onPressed: onDecrement,
             ),
@@ -1837,10 +1837,114 @@ class _SetStepper extends StatelessWidget {
               ),
             ),
             _StepperButton(
-              label: '+',
+              label: '>',
               tooltip: incrementTooltip,
               onPressed: onIncrement,
             ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Weight typed by hand (25,7 / 25,5 / 25 kg) or stepped with
+/// << (-10) < (-5) > (+5) >> (+10). Reports null while the text is invalid.
+class _WeightInput extends StatefulWidget {
+  const _WeightInput({
+    required this.initialKg,
+    required this.unit,
+    required this.onChanged,
+  });
+
+  final double initialKg;
+  final String unit;
+  final ValueChanged<double?> onChanged;
+
+  @override
+  State<_WeightInput> createState() => _WeightInputState();
+}
+
+class _WeightInputState extends State<_WeightInput> {
+  late final TextEditingController _controller =
+      TextEditingController(text: formatCompactNumber(widget.initialKg));
+
+  double? get _value => parseDecimal(_controller.text);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _step(double delta) {
+    final next = ((_value ?? 0) + delta).clamp(0, 9999);
+    final rounded = (next * 100).round() / 100;
+    setState(() => _controller.text = formatCompactNumber(rounded));
+    widget.onChanged(rounded);
+  }
+
+  void _selectAll() => _controller.selection =
+      TextSelection(baseOffset: 0, extentOffset: _controller.text.length);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final canDecrease = (_value ?? 0) > 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Peso',
+          style: theme.textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          key: const Key('set-weight-field'),
+          controller: _controller,
+          onTap: _selectAll,
+          textAlign: TextAlign.center,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+          ],
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w900,
+            letterSpacing: 0,
+          ),
+          decoration: InputDecoration(
+            border: const OutlineInputBorder(),
+            suffixText: widget.unit,
+            errorText: _value == null ? 'Peso inválido' : null,
+          ),
+          onChanged: (_) {
+            setState(() {});
+            widget.onChanged(_value);
+          },
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            for (final (index, step) in const [
+              ('<<', 'Diminuir 10 kg', -10.0),
+              ('<', 'Diminuir 5 kg', -5.0),
+              ('>', 'Aumentar 5 kg', 5.0),
+              ('>>', 'Aumentar 10 kg', 10.0),
+            ].indexed) ...[
+              if (index > 0) SizedBox(width: index == 2 ? 16 : 8),
+              Expanded(
+                child: _StepperButton(
+                  label: step.$1,
+                  tooltip: step.$2,
+                  expand: true,
+                  onPressed: step.$3 < 0 && !canDecrease
+                      ? null
+                      : () => _step(step.$3),
+                ),
+              ),
+            ],
           ],
         ),
       ],
@@ -1941,11 +2045,15 @@ class _StepperButton extends StatelessWidget {
     required this.label,
     required this.tooltip,
     required this.onPressed,
+    this.expand = false,
   });
 
   final String label;
   final String tooltip;
   final VoidCallback? onPressed;
+
+  /// Fills the given width (52 high) instead of a 52 square.
+  final bool expand;
 
   @override
   Widget build(BuildContext context) {
@@ -1954,8 +2062,9 @@ class _StepperButton extends StatelessWidget {
       label: tooltip,
       child: Tooltip(
         message: tooltip,
-        child: SizedBox.square(
-          dimension: 52,
+        child: SizedBox(
+          width: expand ? double.infinity : 52,
+          height: 52,
           child: OutlinedButton(
             onPressed: onPressed,
             style: OutlinedButton.styleFrom(
