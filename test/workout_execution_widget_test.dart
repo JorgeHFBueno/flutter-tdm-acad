@@ -95,6 +95,32 @@ void main() {
     expect(find.text('Percepcao de esforco'), findsNothing);
   });
 
+  testWidgets('completed warmup opens the machine used in the warmup',
+      (tester) async {
+    final workout = Workout(
+      id: 'workout-1',
+      name: 'Treino A',
+      ownerUid: 'user-1',
+      machineIds: const ['supino', 'remada'],
+    );
+
+    await tester.pumpWidget(
+      _executionApp(
+        workout: workout,
+        machines: [
+          _machine('supino', 'Supino reto'),
+          _machine('remada', 'Remada baixa'),
+        ],
+      ),
+    );
+
+    await _completeWarmup(tester, target: 'Remada baixa');
+
+    expect(find.text('Concluir exercicio'), findsOneWidget);
+    expect(find.text('Remada baixa'), findsOneWidget);
+    expect(find.text('Supino reto'), findsNothing);
+  });
+
   testWidgets('after completing focused exercise user chooses remaining one',
       (tester) async {
     final workout = Workout(

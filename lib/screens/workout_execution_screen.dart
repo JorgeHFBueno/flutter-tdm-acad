@@ -786,6 +786,19 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
     return const [];
   }
 
+  /// Pending entry the warmup was done on: by id, else by name (old data).
+  SessionExerciseEntry? _warmupTargetEntry() {
+    final id = _warmupExecution.targetExerciseId;
+    for (final entry in _sessionEntries) {
+      if (!entry.execution.completed &&
+          id != null &&
+          entry.machine.exerciseId == id) {
+        return entry;
+      }
+    }
+    return _findPendingTarget(_warmupExecution.targetExerciseName);
+  }
+
   SessionExerciseEntry? _findPendingTarget(String? targetName) {
     if (targetName == null) return null;
     for (final entry in _sessionEntries) {
@@ -1118,20 +1131,16 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
       _showSnackBar('Registre pelo menos uma serie de aquecimento.');
       return;
     }
-    if (_findPendingTarget(_warmupExecution.targetExerciseName) == null) {
+    final target = _warmupTargetEntry();
+    if (target == null) {
       _showSnackBar('Maquina do aquecimento nao encontrada no treino.');
       return;
     }
     setState(() {
       _warmupExecution = _warmupExecution.copyWith(completed: true);
-      final firstPendingIndex = firstPendingEntryIndex(_sessionEntries);
-      if (firstPendingIndex < 0) {
-        _phase = WorkoutExecutionPhase.choosingNextExercise;
-        _activeOriginalIndex = null;
-      } else {
-        _activeOriginalIndex = _sessionEntries[firstPendingIndex].originalIndex;
-        _phase = WorkoutExecutionPhase.executingExercise;
-      }
+      // The workout continues on the machine used for the warmup.
+      _activeOriginalIndex = target.originalIndex;
+      _phase = WorkoutExecutionPhase.executingExercise;
     });
     _scheduleAutosave(immediate: true);
   }
