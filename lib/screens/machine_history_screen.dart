@@ -240,7 +240,7 @@ class _CreateMachineDialogState extends State<_CreateMachineDialog> {
                   keyboardType: TextInputType.number,
                   textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(
-                    labelText: 'Series atuais',
+                    labelText: 'Séries atuais',
                     border: OutlineInputBorder(),
                   ),
                   validator: (value) => parsePositiveInt(value ?? '') == null
@@ -255,7 +255,7 @@ class _CreateMachineDialogState extends State<_CreateMachineDialog> {
                   keyboardType: TextInputType.number,
                   textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(
-                    labelText: 'Repeticoes atuais',
+                    labelText: 'Repetições atuais',
                     border: OutlineInputBorder(),
                   ),
                   validator: (value) => parsePositiveInt(value ?? '') == null
@@ -277,7 +277,7 @@ class _CreateMachineDialogState extends State<_CreateMachineDialog> {
                   ),
                   validator: (value) =>
                       parsePositiveDecimal(value ?? '') == null
-                          ? 'Informe um numero positivo'
+                          ? 'Informe um número positivo'
                           : null,
                   onFieldSubmitted: (_) => _observationFocus.requestFocus(),
                 ),
@@ -384,7 +384,7 @@ class _MachineCard extends StatelessWidget {
               Text(config.compactLabel),
               if (!config.isComplete)
                 Text(
-                  'Configuracao incompleta',
+                  'Configuração incompleta',
                   style:
                       TextStyle(color: AppSemanticColors.of(context).warning),
                 ),
@@ -551,10 +551,10 @@ class _MachineDetailScreenState extends State<MachineDetailScreen> {
               ] else
                 Text(MachineCatalogCategory.display(machine.category)),
               const SizedBox(height: 12),
-              Text('Configuracao atual: ${config.compactLabel}'),
+              Text('Configuração atual: ${config.compactLabel}'),
               if (!config.isComplete)
                 Text(
-                  'Configuracao incompleta',
+                  'Configuração incompleta',
                   style:
                       TextStyle(color: AppSemanticColors.of(context).warning),
                 ),
@@ -562,7 +562,7 @@ class _MachineDetailScreenState extends State<MachineDetailScreen> {
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
                   icon: const Icon(Icons.tune),
-                  label: const Text('Editar configuracao'),
+                  label: const Text('Editar configuração'),
                   onPressed: () => _editCurrentConfiguration(machine),
                 ),
               ),
@@ -807,12 +807,12 @@ class _MachineDetailScreenState extends State<MachineDetailScreen> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Configuracao atualizada.')),
+        const SnackBar(content: Text('Configuração atualizada.')),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Erro ao salvar configuracao.')),
+        const SnackBar(content: Text('Erro ao salvar configuração.')),
       );
     }
   }
@@ -928,9 +928,9 @@ class _MachineEventTile extends StatelessWidget {
       case MachineEventType.weightIncreased:
         return '$date - Aumentou o peso para ${_formatNumber(event.newValue)} kg';
       case MachineEventType.setsIncreased:
-        return '$date - Aumentou para ${_formatInteger(event.newValue)} series';
+        return '$date - Aumentou para ${_formatInteger(event.newValue)} séries';
       case MachineEventType.repetitionsIncreased:
-        return '$date - Aumentou para ${_formatInteger(event.newValue)} repeticoes';
+        return '$date - Aumentou para ${_formatInteger(event.newValue)} repetições';
       case MachineEventType.observationChanged:
         return '$date - OBS alterada';
       default:
@@ -941,8 +941,8 @@ class _MachineEventTile extends StatelessWidget {
   String? get _subtitle {
     if (event.type == MachineEventType.completion) {
       if (PerceivedEffort.isSkipped(event.perception)) return null;
-      return '${event.performedSetCount ?? 0} series • '
-          '${event.performedTotalRepetitions ?? 0} repeticoes • '
+      return '${event.performedSetCount ?? 0} séries • '
+          '${event.performedTotalRepetitions ?? 0} repetições • '
           '${_formatNumber(event.performedVolume)} kg de volume';
     }
     if (event.type == MachineEventType.observationChanged) {
@@ -1069,7 +1069,7 @@ class _MachineConfigurationDialogState
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(widget.exerciseName ?? 'Configuracao atual'),
+      title: Text(widget.exerciseName ?? 'Configuração atual'),
       content: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -1086,7 +1086,7 @@ class _MachineConfigurationDialogState
                 keyboardType: TextInputType.number,
                 textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(
-                  labelText: 'Series atuais',
+                  labelText: 'Séries atuais',
                   border: OutlineInputBorder(),
                 ),
                 validator: (value) => _validateOptionalInt(value ?? ''),
@@ -1099,7 +1099,7 @@ class _MachineConfigurationDialogState
                 keyboardType: TextInputType.number,
                 textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(
-                  labelText: 'Repeticoes atuais',
+                  labelText: 'Repetições atuais',
                   border: OutlineInputBorder(),
                 ),
                 validator: (value) => _validateOptionalInt(value ?? ''),
@@ -1160,7 +1160,7 @@ class _MachineConfigurationDialogState
   String? _validateOptionalDecimal(String value) {
     if (!widget.requireComplete && value.trim().isEmpty) return null;
     return parsePositiveDecimal(value) == null
-        ? 'Informe um numero positivo'
+        ? 'Informe um número positivo'
         : null;
   }
 

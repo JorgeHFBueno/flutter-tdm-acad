@@ -30,20 +30,80 @@
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
-  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyD68GGOH6Zq0ocUrsJvhxN3d5JG6IPjJF8"></script>
-  <script src="flutter_bootstrap.js" async>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', function () {
-        navigator.serviceWorker.register('firebase-messaging-sw.js', {
-          scope: '/firebase-cloud-messaging-push-scope',
-        });
-      });
-    }
+  <script>
+    // Chrome on Android skips history entries added before the user ever
+    // touched the page. Flutter adds its entry at startup, so the back
+    // button closed the installed app instead of going back a screen.
+    // Hold that entry until the first touch/key, then add it for real.
+    (function () {
+      var activation = navigator.userActivation;
+      if (!activation || activation.hasBeenActive) return;
+      var push = history.pushState.bind(history);
+      var replace = history.replaceState.bind(history);
+      var pending = null;
+      var events = ['pointerup', 'touchend', 'mousedown', 'keydown', 'click'];
+      history.pushState = function (state, title, url) {
+        if (activation.hasBeenActive) return push(state, title, url);
+        pending = [state, title, url];
+      };
+      history.replaceState = function (state, title, url) {
+        // Before the first touch the "current" entry is the held one.
+        if (pending) { pending = [state, title, url]; return; }
+        return replace(state, title, url);
+      };
+      function release() {
+        if (!activation.isActive) return;
+        events.forEach(function (e) { window.removeEventListener(e, release, true); });
+        history.pushState = push;
+        history.replaceState = replace;
+        if (pending) { var p = pending; pending = null; push(p[0], p[1], p[2]); }
+      }
+      events.forEach(function (e) { window.addEventListener(e, release, true); });
+    })();
   </script>
+  <style>
+    @font-face {
+      font-family: 'JetBrains Mono';
+      src: url('assets/assets/fonts/JetBrainsMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+    }
+    html, body { margin: 0; height: 100%; background: #080603; }
+    #vanguard-loading {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 18px;
+      background: #080603; color: #FFB000;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      transition: opacity 250ms ease-out;
+    }
+    #vanguard-loading img {
+      width: 132px; height: 132px; border-radius: 50%;
+      box-shadow: 0 0 0 3px #A66F00, 0 0 28px rgba(255, 176, 0, 0.25);
+    }
+    #vanguard-loading .name { font-size: 24px; font-weight: 700; letter-spacing: 4px; }
+    #vanguard-loading .status {
+      font-size: 12px; color: rgba(255, 194, 71, 0.7); letter-spacing: 2px;
+      animation: vanguard-blink 1.1s steps(2, start) infinite;
+    }
+    @keyframes vanguard-blink { to { visibility: hidden; } }
+  </style>
   <title>Vanguard</title>
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <!-- Shown until Flutter draws its first frame. -->
+  <div id="vanguard-loading">
+    <img src="icons/Icon-192.png" alt="">
+    <div class="name">VANGUARD</div>
+    <div class="status">CARREGANDO_</div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('vanguard-loading');
+      if (!el) return;
+      el.style.opacity = '0';
+      setTimeout(function () { el.remove(); }, 300);
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

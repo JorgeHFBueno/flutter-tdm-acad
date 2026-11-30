@@ -72,7 +72,7 @@ class _WorkoutListScreenState extends State<WorkoutListScreen> {
               return const Center(child: CircularProgressIndicator());
             }
             if (machineSnapshot.hasError) {
-              return AppStateMessage.error('Erro ao carregar maquinas.');
+              return AppStateMessage.error('Erro ao carregar máquinas.');
             }
             final workouts = workoutSnapshot.data ?? const <Workout>[];
             final machinesById = {
@@ -82,7 +82,7 @@ class _WorkoutListScreenState extends State<WorkoutListScreen> {
             };
             if (workouts.isEmpty) {
               return const AppStateMessage.empty(
-                'Voce ainda nao cadastrou nenhum treino novo. Crie um treino selecionando Maquinas cadastradas.',
+                'Você ainda não cadastrou nenhum treino novo. Crie um treino selecionando Máquinas cadastradas.',
               );
             }
             return ListView.builder(
@@ -117,12 +117,12 @@ class _WorkoutListScreenState extends State<WorkoutListScreen> {
             children: [
               ListTile(
                 leading: const Icon(Icons.play_arrow),
-                title: const Text('Comecar'),
+                title: const Text('Começar'),
                 enabled: missingIds.isEmpty,
                 subtitle: missingIds.isEmpty
                     ? null
                     : const Text(
-                        'Uma ou mais maquinas deste treino nao estao disponiveis. Edite o treino antes de iniciar.',
+                        'Uma ou mais máquinas deste treino não estao disponíveis. Edite o treino antes de iniciar.',
                       ),
                 onTap: missingIds.isEmpty
                     ? () async {
@@ -171,7 +171,7 @@ class _WorkoutListScreenState extends State<WorkoutListScreen> {
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Treino em andamento'),
-          content: Text('Ja existe um treino ativo: ${active.workoutName}.'),
+          content: Text('Já existe um treino ativo: ${active.workoutName}.'),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop('cancel'),
@@ -211,7 +211,7 @@ class _WorkoutListScreenState extends State<WorkoutListScreen> {
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Descartar treino atual?'),
-          content: const Text('O treino ativo sera marcado como abandonado.'),
+          content: const Text('O treino ativo será marcado como abandonado.'),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -271,7 +271,7 @@ class _WorkoutListScreenState extends State<WorkoutListScreen> {
       await _workoutService.deleteWorkout(workout.ownerUid, workout.id!);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Treino excluido com sucesso')),
+        const SnackBar(content: Text('Treino excluído com sucesso')),
       );
     }
   }

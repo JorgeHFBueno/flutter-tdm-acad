@@ -192,7 +192,7 @@ void main() {
             date: DateTime(2026),
           ),
         ),
-        '1 serie',
+        '1 série',
       );
       expect(
         formatIncreaseValue(
@@ -202,7 +202,7 @@ void main() {
             date: DateTime(2026),
           ),
         ),
-        '15 repeticoes',
+        '15 repetições',
       );
     });
 
@@ -759,8 +759,8 @@ void main() {
     });
 
     test('legacy exercise resolves deterministic id', () {
-      final first = legacyExerciseIdFor(' Exercicio legado ', 'Outros');
-      final second = legacyExerciseIdFor('Exercicio legado', 'Outros');
+      final first = legacyExerciseIdFor(' Exercício legado ', 'Outros');
+      final second = legacyExerciseIdFor('Exercício legado', 'Outros');
 
       expect(first, second);
       expect(first, startsWith('legacy__'));

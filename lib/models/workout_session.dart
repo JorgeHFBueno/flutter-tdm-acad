@@ -147,6 +147,10 @@ class PerceivedEffort {
 
   static bool allowsEmptySets(String? value) => isSkipped(value);
 
+  /// Finished, but with fewer reps or less load.
+  static bool isReduced(String? value) =>
+      value == reducedReps || value == reducedWeight;
+
   static bool isSkipped(String? value) {
     return value == skippedFatigue ||
         value == skippedTime ||

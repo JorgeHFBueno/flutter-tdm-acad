@@ -214,7 +214,7 @@ class HomeScreen extends StatelessWidget {
     if (machineIds.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Sessao em andamento sem exercicios validos.'),
+          content: Text('Sessão em andamento sem exercícios válidos.'),
         ),
       );
       return;

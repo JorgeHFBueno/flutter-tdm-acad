@@ -46,9 +46,9 @@ class LoginScreenState extends State<LoginScreen> {
       if (e.code == 'invalid-credential') {
         _genericErrorMessage('Credenciais invalidas, tente novamente!');
       } else if (e.code == 'invalid-email') {
-        _genericErrorMessage('Informe um email valido!');
+        _genericErrorMessage('Informe um email válido!');
       } else if (e.code == 'user-not-found') {
-        _genericErrorMessage('Email nao encontrado, efetue o registro!');
+        _genericErrorMessage('Email não encontrado, efetue o registro!');
       } else if (e.code == 'wrong-password') {
         _genericErrorMessage('Senha incorreta, tente novamente!');
       } else {
@@ -82,11 +82,11 @@ class LoginScreenState extends State<LoginScreen> {
   String _mapAuthServiceError(AuthServiceException error) {
     switch (error.code) {
       case 'user-cancelled':
-        return 'Login cancelado pelo usuario.';
+        return 'Login cancelado pelo usuário.';
       case 'invalid-credential':
         return 'Credenciais invalidas.';
       case 'configuration-not-found':
-        return 'Configuracao do Google Sign-In ausente.';
+        return 'Configuração do Google Sign-In ausente.';
       default:
         return error.message;
     }
@@ -99,7 +99,7 @@ class LoginScreenState extends State<LoginScreen> {
       case 'invalid-credential':
         return 'Credenciais invalidas.';
       case 'operation-not-allowed':
-        return 'Configuracao do Google Sign-In ausente.';
+        return 'Configuração do Google Sign-In ausente.';
       default:
         return error.message ?? 'Falha no login com Google.';
     }

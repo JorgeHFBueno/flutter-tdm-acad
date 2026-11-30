@@ -471,7 +471,7 @@ class MachineService {
     required MachineIncrease increase,
   }) async {
     if (!increase.isValid) {
-      throw ArgumentError('Aumento invalido');
+      throw ArgumentError('Aumento inválido');
     }
     await ensureEventTrackingInitialized(
       ownerUid: ownerUid,
@@ -540,10 +540,10 @@ class MachineService {
     MachineIncrease? increase,
   }) async {
     if (increase != null && !increase.isValid) {
-      throw ArgumentError('Aumento invalido');
+      throw ArgumentError('Aumento inválido');
     }
     if (slot != 'lastIncrease' && slot != 'previousIncrease') {
-      throw ArgumentError('Slot de aumento invalido');
+      throw ArgumentError('Slot de aumento inválido');
     }
     await ensureEventTrackingInitialized(
       ownerUid: ownerUid,

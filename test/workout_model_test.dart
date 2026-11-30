@@ -107,15 +107,15 @@ void main() {
   group('category resolution', () {
     test('preserves saved category before catalog lookup', () {
       expect(
-        resolveExerciseCategory('Exercicio antigo', savedCategory: 'Legado'),
+        resolveExerciseCategory('Exercício antigo', savedCategory: 'Legado'),
         'Legado',
       );
     });
 
     test('keeps deterministic id for exercise outside catalog', () {
       final legacyId = resolveExerciseId(
-        name: 'Exercicio antigo',
-        category: resolveExerciseCategory('Exercicio antigo'),
+        name: 'Exercício antigo',
+        category: resolveExerciseCategory('Exercício antigo'),
       );
 
       expect(legacyId, startsWith('legacy__'));

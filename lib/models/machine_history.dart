@@ -16,9 +16,9 @@ class MachineIncreaseType {
       case weight:
         return 'Peso';
       case sets:
-        return 'Serie';
+        return 'Série';
       case repetitions:
-        return 'Repeticoes';
+        return 'Repetições';
       default:
         return type;
     }
@@ -397,7 +397,7 @@ String buildMachineEventHistoryLine(
 
 String formatMachineIncrease(MachineIncrease? increase,
     {bool includeYear = false}) {
-  if (increase == null) return 'Nao informado';
+  if (increase == null) return 'Não informado';
   final date = includeYear
       ? '${_twoDigits(increase.date.day)}/${_twoDigits(increase.date.month)}/${increase.date.year}'
       : '${_twoDigits(increase.date.day)}/${_twoDigits(increase.date.month)}';
@@ -410,10 +410,10 @@ String formatIncreaseValue(MachineIncrease increase) {
       return '${_formatPtNumber(increase.value)} kg';
     case MachineIncreaseType.sets:
       final value = increase.value.round();
-      return '$value ${value == 1 ? 'serie' : 'series'}';
+      return '$value ${value == 1 ? 'série' : 'séries'}';
     case MachineIncreaseType.repetitions:
       final value = increase.value.round();
-      return '$value ${value == 1 ? 'repeticao' : 'repeticoes'}';
+      return '$value ${value == 1 ? 'repetição' : 'repetições'}';
     default:
       return _formatPtNumber(increase.value);
   }

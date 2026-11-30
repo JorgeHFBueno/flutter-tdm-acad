@@ -97,7 +97,7 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
     }, onError: (_) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      _showSnackBar('Erro ao carregar maquinas.');
+      _showSnackBar('Erro ao carregar máquinas.');
     });
   }
 
@@ -118,7 +118,7 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
       return;
     }
     if (_selectedMachineIds.isEmpty) {
-      _showSnackBar('Selecione pelo menos uma maquina');
+      _showSnackBar('Selecione pelo menos uma máquina');
       return;
     }
 
@@ -219,13 +219,13 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'A configuracao pertence a Maquina e e compartilhada por todos os treinos.',
+            'A configuração pertence a Máquina e e compartilhada por todos os treinos.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           if (_addedFromSessions.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
-              '${_addedFromSessions.length} maquina(s) feitas no treino fora da ficha ja vem marcadas (nova). Desmarque se nao quiser mante-las.',
+              '${_addedFromSessions.length} máquina(s) feitas no treino fora da ficha já vem marcadas (nova). Desmarque se não quiser mantê-las.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.primary,
                   ),
@@ -237,7 +237,7 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
               children: [
                 if (_machines.isEmpty)
                   const ListTile(
-                    title: Text('Nenhuma maquina disponivel no catalogo.'),
+                    title: Text('Nenhuma máquina disponível no catálogo.'),
                   ),
                 for (final group in groupMachinesByCategory(_machines)) ...[
                   _CategoryHeader(
@@ -262,16 +262,16 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
                 if (missingIds.isNotEmpty) ...[
                   const Divider(),
                   Text(
-                    'Uma ou mais maquinas deste treino nao estao disponiveis. Remova ou substitua antes de iniciar.',
+                    'Uma ou mais máquinas deste treino não estao disponíveis. Remova ou substitua antes de iniciar.',
                     style:
                         TextStyle(color: AppSemanticColors.of(context).warning),
                   ),
                   for (final id in missingIds)
                     ListTile(
                       leading: const Icon(Icons.error_outline),
-                      title: Text('Referencia ausente: $id'),
+                      title: Text('Referência ausente: $id'),
                       trailing: IconButton(
-                        tooltip: 'Remover referencia',
+                        tooltip: 'Remover referência',
                         icon: const Icon(Icons.delete_outline),
                         onPressed: () => _removeMissing(id),
                       ),
@@ -291,7 +291,7 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
                       title: Text(
                         machinesById[_selectedMachineIds[index]]
                                 ?.exerciseName ??
-                            'Referencia ausente: ${_selectedMachineIds[index]}',
+                            'Referência ausente: ${_selectedMachineIds[index]}',
                       ),
                       trailing: Wrap(
                         children: [
@@ -326,7 +326,7 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
                       width: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Salvar alteracoes'),
+                  : const Text('Salvar alterações'),
             ),
           ),
         ],

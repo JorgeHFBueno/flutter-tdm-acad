@@ -204,7 +204,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
     } catch (_) {
       if (!mounted) return;
       setState(() => _isLoadingMachines = false);
-      _showSnackBar('Erro ao carregar maquinas.');
+      _showSnackBar('Erro ao carregar máquinas.');
     }
   }
 
@@ -217,10 +217,10 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text('Executar treino: ${widget.workout.name}'),
+          title: Text(widget.workout.name),
           actions: [
             IconButton(
-              tooltip: 'Adicionar exercicio',
+              tooltip: 'Adicionar exercício',
               icon: const Icon(Icons.playlist_add),
               onPressed: _missingMachineIds.isNotEmpty ||
                       _isSaving ||
@@ -260,7 +260,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: Text(
-                  'Uma ou mais maquinas deste treino nao estao disponiveis. Edite o treino antes de iniciar.',
+                  'Uma ou mais máquinas deste treino não estao disponíveis. Edite o treino antes de iniciar.',
                   style:
                       TextStyle(color: AppSemanticColors.of(context).warning),
                 ),
@@ -268,7 +268,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
             if (widget.workout.machineIds.isEmpty)
               const Padding(
                 padding: EdgeInsets.only(bottom: 16),
-                child: Text('Este treino nao possui maquinas cadastradas.'),
+                child: Text('Este treino não possui máquinas cadastradas.'),
               ),
             if (_missingMachineIds.isEmpty &&
                 _phase == WorkoutExecutionPhase.warmup)
@@ -282,12 +282,12 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
               if (_phase == WorkoutExecutionPhase.choosingNextExercise) ...[
                 const SizedBox(height: 12),
                 Text(
-                  'Escolha o proximo exercicio',
+                  'Escolha o próximo exercício',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
                 if (visibleEntries.isEmpty)
-                  const Text('Nao ha exercicios validos neste treino.')
+                  const Text('Não ha exercícios válidos neste treino.')
                 else
                   for (final entry in visibleEntries) _buildExerciseCard(entry),
               ] else if (_phase == WorkoutExecutionPhase.executingExercise) ...[
@@ -338,7 +338,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
                   ? selectedTarget
                   : null,
               decoration: const InputDecoration(
-                labelText: 'Maquina utilizada no aquecimento',
+                labelText: 'Máquina utilizada no aquecimento',
               ),
               items: targetMachines
                   .map(
@@ -374,6 +374,14 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
               bodyweight: _warmupExecution.isBodyweight,
             ),
             _buildObservationText(_warmupExecution.targetExerciseId),
+            if ((_warmupExecution.observationSnapshot ?? '').trim().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  'OBS do aquecimento: '
+                  '${_warmupExecution.observationSnapshot!.trim()}',
+                ),
+              ),
             Text(
               'Volume: ${formatCompactNumber(_warmupExecution.volume)} kg reps',
               style: Theme.of(context).textTheme.bodySmall,
@@ -390,7 +398,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
                 onPressed: selectedTarget == null
                     ? null
                     : () => _openAddSetDialog(
-                          title: 'Adicionar serie - Aquecimento',
+                          title: 'Série - Aquecimento',
                           initialWeightKg: targetWeight,
                           perSide: _warmupExecution.loadPerSide,
                           bodyweight: _warmupExecution.isBodyweight,
@@ -410,22 +418,39 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
             const SizedBox(height: 8),
             Row(
               children: [
-                TextButton(
-                  onPressed: _skipWarmup,
-                  child: const Text('Pular aquecimento'),
-                ),
-                const SizedBox(width: 8),
                 Expanded(
-                  child: ElevatedButton.icon(
-                    icon: const Icon(Icons.flag),
-                    label: const Text('Concluir aquecimento'),
-                    onPressed: _completeWarmup,
-                    style: ElevatedButton.styleFrom(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.notes),
+                    label: const Text('OBS'),
+                    onPressed: _editWarmupNote,
+                    style: OutlinedButton.styleFrom(
                       minimumSize: const Size.fromHeight(48),
                     ),
                   ),
                 ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextButton(
+                    onPressed: _skipWarmup,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    child: const Text('Pular aquecimento'),
+                  ),
+                ),
               ],
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                icon: const Icon(Icons.flag),
+                label: const Text('Concluir aquecimento'),
+                onPressed: _completeWarmup,
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+              ),
             ),
           ],
         ),
@@ -532,7 +557,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
               const SizedBox(height: 8),
               if (skipped)
                 Text(
-                    'Nao realizado: ${PerceivedEffort.labelFor(execution.perceivedEffort)}'),
+                    'Não realizado: ${PerceivedEffort.labelFor(execution.perceivedEffort)}'),
               _buildObservationText(entry.machine.exerciseId),
               if (focusedView && !config.cardio)
                 Padding(
@@ -595,7 +620,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
               ),
               if (execution.perceivedEffort != null)
                 Text(
-                    'Percepcao: ${PerceivedEffort.labelFor(execution.perceivedEffort)}'),
+                    'Percepção: ${PerceivedEffort.labelFor(execution.perceivedEffort)}'),
               if (execution.status == ExerciseExecutionStatus.partial)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 4),
@@ -614,8 +639,8 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
                         icon: Icon(completed ? Icons.check : Icons.play_arrow),
                         label: Text(
                           completed
-                              ? 'Exercicio concluido'
-                              : 'Iniciar exercicio',
+                              ? 'Exercício concluído'
+                              : 'Iniciar exercício',
                         ),
                         onPressed:
                             canStart ? () => _startExercise(entry) : null,
@@ -669,11 +694,11 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
         else
           OutlinedButton.icon(
             icon: const Icon(Icons.add),
-            label: const Text('Adicionar serie'),
+            label: const Text('Adicionar série'),
             onPressed: execution.completed
                 ? null
                 : () => _openAddSetDialog(
-                      title: 'Adicionar serie - ${entry.machine.exerciseName}',
+                      title: 'Série - ${entry.machine.exerciseName}',
                       initialWeightKg: config.configuredWeightKg,
                       perSide: execution.loadPerSide,
                       bodyweight: execution.isBodyweight,
@@ -715,7 +740,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
         const SizedBox(height: 16),
         ElevatedButton.icon(
           icon: const Icon(Icons.flag),
-          label: const Text('Concluir exercicio'),
+          label: const Text('Concluir exercício'),
           onPressed: execution.completed || _isCompletingExercise
               ? null
               : () => _completeExercise(entry),
@@ -744,7 +769,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
             Text(formatCardioSet(set))
           else
             Text(
-              'Serie ${set.setNumber}: ${set.reps} reps, '
+              'Série ${set.setNumber}: ${set.reps} reps, '
               '${formatSetLoad(set.weightKg, perSide: perSide, bodyweight: bodyweight)}',
             ),
       ],
@@ -782,7 +807,13 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
     }
     if (_phase == WorkoutExecutionPhase.choosingNextExercise ||
         _phase == WorkoutExecutionPhase.completed) {
-      return _sessionEntries;
+      // Pending first (plan order), finished ones at the end.
+      return [
+        for (final entry in _sessionEntries)
+          if (!entry.execution.completed) entry,
+        for (final entry in _sessionEntries)
+          if (entry.execution.completed) entry,
+      ];
     }
     return const [];
   }
@@ -823,10 +854,29 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
     return target?.machine.currentWeightKg ?? 0;
   }
 
+  /// Note about this session's warmup (done or skipped); saved with it.
+  Future<void> _editWarmupNote() async {
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => ObservationDialog(
+        title: 'OBS - Aquecimento',
+        initialObservation: _warmupExecution.observationSnapshot ?? '',
+      ),
+    );
+    if (result == null || !mounted) return;
+    final note = result.trim();
+    setState(() {
+      _warmupExecution = _warmupExecution.copyWith(
+        observationSnapshot: note.isEmpty ? null : note,
+      );
+    });
+    _scheduleAutosave();
+  }
+
   Future<void> _editObservation(SessionExerciseEntry entry) async {
     final user = _currentUserOrNull();
     if (user == null) {
-      _showSnackBar('Usuario nao autenticado.');
+      _showSnackBar('Usuário não autenticado.');
       return;
     }
     final machine = entry.machine;
@@ -878,7 +928,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
   Future<void> _addExercise() async {
     final user = _currentUserOrNull();
     if (user == null) {
-      _showSnackBar('Usuario nao autenticado.');
+      _showSnackBar('Usuário não autenticado.');
       return;
     }
     final choice = await showDialog<_AddExerciseChoice>(
@@ -915,7 +965,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
         profile =
             await _machineService.getByExerciseId(user.uid, catalogItem.id);
       }
-      if (profile == null) throw StateError('Perfil nao criado');
+      if (profile == null) throw StateError('Perfil não criado');
       final machine = resolveProfilesFromCatalog(
         [profile],
         {catalogItem.id: catalogItem},
@@ -935,7 +985,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
     } on MachineCatalogDuplicateException catch (error) {
       _showSnackBar(error.message);
     } catch (_) {
-      _showSnackBar('Erro ao adicionar exercicio. Tente novamente.');
+      _showSnackBar('Erro ao adicionar exercício. Tente novamente.');
     } finally {
       if (mounted) setState(() => _isAddingExercise = false);
     }
@@ -1068,10 +1118,10 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
                     ),
                   const SizedBox(height: 16),
                   _SetStepper(
-                    label: 'Repeticoes',
+                    label: 'Repetições',
                     value: reps.toString(),
-                    decrementTooltip: 'Diminuir repeticoes',
-                    incrementTooltip: 'Aumentar repeticoes',
+                    decrementTooltip: 'Diminuir repetições',
+                    incrementTooltip: 'Aumentar repetições',
                     onDecrement: reps <= 0 ? null : () => updateReps(-1),
                     onIncrement: () => updateReps(1),
                   ),
@@ -1117,16 +1167,16 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
 
   void _completeWarmup() {
     if (_warmupExecution.targetExerciseName == null) {
-      _showSnackBar('Selecione a maquina do aquecimento.');
+      _showSnackBar('Selecione a máquina do aquecimento.');
       return;
     }
     if (_warmupExecution.sets.isEmpty) {
-      _showSnackBar('Registre pelo menos uma serie de aquecimento.');
+      _showSnackBar('Registre pelo menos uma série de aquecimento.');
       return;
     }
     final target = _warmupTargetEntry();
     if (target == null) {
-      _showSnackBar('Maquina do aquecimento nao encontrada no treino.');
+      _showSnackBar('Máquina do aquecimento não encontrada no treino.');
       return;
     }
     setState(() {
@@ -1142,6 +1192,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
     setState(() {
       _warmupExecution = createWarmupExecution(completed: true).copyWith(
         status: ExerciseExecutionStatus.skipped,
+        observationSnapshot: _warmupExecution.observationSnapshot,
       );
       _activeOriginalIndex = null;
       _phase = WorkoutExecutionPhase.choosingNextExercise;
@@ -1167,23 +1218,55 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
         return StatefulBuilder(
           builder: (dialogContext, setDialogState) {
             return AlertDialog(
-              title: const Text('Percepcao de esforco'),
+              title: const Text('Percepção de esforço'),
               content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: options
-                      .map(
-                        (option) => RadioListTile<String>(
-                          title: Text(option.label),
-                          value: option.value,
-                          groupValue: selectedEffort,
-                          onChanged: (value) {
-                            setDialogState(() => selectedEffort = value);
-                          },
+                child: Builder(builder: (context) {
+                  Widget tile(PerceivedEffortOption option) =>
+                      RadioListTile<String>(
+                        title: Text(option.label),
+                        value: option.value,
+                        groupValue: selectedEffort,
+                        onChanged: (value) {
+                          setDialogState(() => selectedEffort = value);
+                        },
+                      );
+                  bool reduced(PerceivedEffortOption option) =>
+                      PerceivedEffort.isReduced(option.value);
+                  final theme = Theme.of(context);
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final option in options)
+                        if (!reduced(option)) tile(option),
+                      const SizedBox(height: 12),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4, bottom: 6),
+                        child: Text(
+                          'FADIGA',
+                          style: theme.textTheme.labelLarge,
                         ),
-                      )
-                      .toList(),
-                ),
+                      ),
+                      // Finished with less: kept apart with a light outline.
+                      DecoratedBox(
+                        key: const Key('effort-fatigue-group'),
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: theme.colorScheme.outline
+                                .withValues(alpha: 0.6),
+                          ),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Column(
+                          children: [
+                            for (final option in options)
+                              if (reduced(option)) tile(option),
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                }),
               ),
               actions: [
                 TextButton(
@@ -1194,7 +1277,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
                   onPressed: selectedEffort == null
                       ? null
                       : () => Navigator.of(dialogContext).pop(selectedEffort),
-                  child: const Text('Concluir maquina'),
+                  child: const Text('Concluir máquina'),
                 ),
               ],
             );
@@ -1206,7 +1289,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
     setState(() => _isCompletingExercise = false);
     if (result == null) return;
     if (execution.sets.isEmpty && !PerceivedEffort.allowsEmptySets(result)) {
-      _showSnackBar('Registre pelo menos uma serie para essa percepcao.');
+      _showSnackBar('Registre pelo menos uma série para essa percepção.');
       return;
     }
 
@@ -1268,7 +1351,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
     }
     final user = _currentUserOrNull();
     if (user == null) {
-      _showSnackBar('Usuario nao autenticado.');
+      _showSnackBar('Usuário não autenticado.');
       return;
     }
     final entriesForSave = await _entriesForWorkoutFinish();
@@ -1337,7 +1420,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
       );
       if (!mounted) return;
       _phase = WorkoutExecutionPhase.completed;
-      _showSnackBar('Treino salvo no historico!');
+      _showSnackBar('Treino salvo no histórico!');
       Navigator.of(context).pop();
     } catch (_) {
       if (!mounted) return;
@@ -1423,7 +1506,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
               .every((entry) => reasons.containsKey(entry.originalIndex));
           final shared = reasons.values.toSet();
           return AlertDialog(
-            title: const Text('Exercicios incompletos'),
+            title: const Text('Exercícios incompletos'),
             content: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1436,7 +1519,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
                     const SizedBox(height: 12),
                   ],
                   if (notDone.isNotEmpty) ...[
-                    Text('Nao feitos (${notDone.length}): por que?'),
+                    Text('Não feitos (${notDone.length}): por que?'),
                     if (notDone.length > 1) ...[
                       const SizedBox(height: 8),
                       const Text('Marcar todos:'),
@@ -1487,7 +1570,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
   Future<void> _abandonWorkout() async {
     final user = _currentUserOrNull();
     if (user == null) {
-      _showSnackBar('Usuario nao autenticado.');
+      _showSnackBar('Usuário não autenticado.');
       return;
     }
     final confirmed = await showDialog<bool>(
@@ -1495,7 +1578,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
       builder: (dialogContext) => AlertDialog(
         title: const Text('Descartar treino?'),
         content:
-            const Text('O treino em andamento sera marcado como abandonado.'),
+            const Text('O treino em andamento será marcado como abandonado.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -1690,14 +1773,14 @@ class _AddExerciseDialogState extends State<_AddExerciseDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Adicionar exercicio'),
+      title: const Text('Adicionar exercício'),
       content: SizedBox(
         width: double.maxFinite,
         child: FutureBuilder<List<MachineCatalogItem>>(
           future: widget.catalog,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
-              return const Text('Erro ao carregar catalogo.');
+              return const Text('Erro ao carregar catálogo.');
             }
             final catalog = snapshot.data;
             if (catalog == null) {
@@ -1760,7 +1843,7 @@ class _AddExerciseDialogState extends State<_AddExerciseDialog> {
         ),
         if (canCreate) ...[
           const Divider(),
-          Text('Novo exercicio: "$name"'),
+          Text('Novo exercício: "$name"'),
           DropdownButtonFormField<String>(
             value: _newCategory,
             decoration: const InputDecoration(labelText: 'Categoria'),

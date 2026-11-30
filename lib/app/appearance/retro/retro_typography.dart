@@ -70,10 +70,12 @@ class RetroTypography {
             height: 1.35,
             color: RetroColors.mutedText,
           ),
+          // Without a color it fell back to near-black on the dark surface.
           labelLarge: const TextStyle(
             fontFamily: fontFamily,
             fontSize: 14,
             fontWeight: FontWeight.w800,
+            color: RetroColors.text,
           ),
         );
   }

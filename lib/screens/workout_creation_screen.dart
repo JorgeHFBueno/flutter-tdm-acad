@@ -75,14 +75,14 @@ class _WorkoutCreationScreenState extends State<WorkoutCreationScreen> {
     }, onError: (_) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      _showSnackBar('Erro ao carregar maquinas.');
+      _showSnackBar('Erro ao carregar máquinas.');
     });
   }
 
   Future<void> _saveWorkout() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
-      _showSnackBar('Usuario nao autenticado');
+      _showSnackBar('Usuário não autenticado');
       return;
     }
     if (_nameController.text.trim().isEmpty) {
@@ -90,7 +90,7 @@ class _WorkoutCreationScreenState extends State<WorkoutCreationScreen> {
       return;
     }
     if (_selectedMachineIds.isEmpty) {
-      _showSnackBar('Selecione pelo menos uma maquina');
+      _showSnackBar('Selecione pelo menos uma máquina');
       return;
     }
 
@@ -172,7 +172,7 @@ class _WorkoutCreationScreenState extends State<WorkoutCreationScreen> {
       return const Center(child: CircularProgressIndicator());
     }
     if (_machines.isEmpty) {
-      return AppStateMessage.empty('Nenhuma maquina disponivel no catalogo.');
+      return AppStateMessage.empty('Nenhuma máquina disponível no catálogo.');
     }
 
     final machinesById = {
@@ -193,7 +193,7 @@ class _WorkoutCreationScreenState extends State<WorkoutCreationScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            'Maquinas do treino',
+            'Máquinas do treino',
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 8),

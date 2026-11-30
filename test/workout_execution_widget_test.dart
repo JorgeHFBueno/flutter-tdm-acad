@@ -34,7 +34,7 @@ void main() {
     );
 
     expect(find.text('Aquecimento'), findsOneWidget);
-    expect(find.text('Maquinas pendentes'), findsNothing);
+    expect(find.text('Máquinas pendentes'), findsNothing);
     expect(find.text('Remada baixa'), findsNothing);
   });
 
@@ -57,12 +57,12 @@ void main() {
       ),
     );
 
-    expect(find.byTooltip('Adicionar exercicio'), findsOneWidget);
+    expect(find.byTooltip('Adicionar exercício'), findsOneWidget);
     await tester.tap(find.text('Pular aquecimento'));
     await tester.pumpAndSettle();
 
     expect(find.text('Concluir aquecimento'), findsNothing);
-    expect(find.text('Escolha o proximo exercicio'), findsOneWidget);
+    expect(find.text('Escolha o próximo exercício'), findsOneWidget);
     expect(find.text('Supino reto'), findsOneWidget);
     expect(find.text('Remada baixa'), findsOneWidget);
   });
@@ -85,14 +85,14 @@ void main() {
 
     await _completeWarmup(tester);
 
-    expect(find.text('Aquecimento concluido'), findsNothing);
-    expect(find.text('Escolha o proximo exercicio'), findsNothing);
+    expect(find.text('Aquecimento concluído'), findsNothing);
+    expect(find.text('Escolha o próximo exercício'), findsNothing);
     expect(find.text('Supino reto'), findsOneWidget);
-    expect(find.text('Concluir exercicio'), findsOneWidget);
+    expect(find.text('Concluir exercício'), findsOneWidget);
     expect(find.text('PROGRESSO DO TREINO'), findsOneWidget);
     expect(find.text('0%'), findsOneWidget);
-    expect(find.textContaining('Configuracao atual'), findsNothing);
-    expect(find.text('Percepcao de esforco'), findsNothing);
+    expect(find.textContaining('Configuração atual'), findsNothing);
+    expect(find.text('Percepção de esforço'), findsNothing);
   });
 
   testWidgets('completed warmup opens the machine used in the warmup',
@@ -116,7 +116,7 @@ void main() {
 
     await _completeWarmup(tester, target: 'Remada baixa');
 
-    expect(find.text('Concluir exercicio'), findsOneWidget);
+    expect(find.text('Concluir exercício'), findsOneWidget);
     expect(find.text('Remada baixa'), findsOneWidget);
     expect(find.text('Supino reto'), findsNothing);
   });
@@ -143,10 +143,10 @@ void main() {
     await _completeWarmup(tester, target: 'Supino reto');
     await _completeFocusedExercise(tester);
 
-    expect(find.text('Escolha o proximo exercicio'), findsOneWidget);
+    expect(find.text('Escolha o próximo exercício'), findsOneWidget);
     expect(find.text('PROGRESSO DO TREINO'), findsOneWidget);
-    expect(find.text('Exercicio concluido'), findsOneWidget);
-    expect(find.text('Iniciar exercicio'), findsOneWidget);
+    expect(find.text('Exercício concluído'), findsOneWidget);
+    expect(find.text('Iniciar exercício'), findsOneWidget);
   });
 
   testWidgets('retro current exercise name uses high contrast style',
@@ -233,8 +233,8 @@ void main() {
     expect(find.text('Aquecimento'), findsOneWidget);
 
     await _completeWarmup(tester, target: 'Supino reto');
-    expect(find.text('Aquecimento concluido'), findsNothing);
-    expect(find.text('Concluir exercicio'), findsOneWidget);
+    expect(find.text('Aquecimento concluído'), findsNothing);
+    expect(find.text('Concluir exercício'), findsOneWidget);
 
     await _completeFocusedExercise(tester);
     expect(find.text('PROGRESSO DO TREINO'), findsOneWidget);
@@ -242,12 +242,12 @@ void main() {
 
     await tester.drag(find.byType(ListView), const Offset(0, -300));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Iniciar exercicio'));
+    await tester.tap(find.text('Iniciar exercício'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Aquecimento concluido'), findsNothing);
+    expect(find.text('Aquecimento concluído'), findsNothing);
     expect(find.text('Remada baixa'), findsOneWidget);
-    expect(find.text('Concluir exercicio'), findsOneWidget);
+    expect(find.text('Concluir exercício'), findsOneWidget);
   });
 
   testWidgets('standard execution remains functional after HUD styling',
@@ -271,7 +271,7 @@ void main() {
 
     final text = tester.widget<Text>(find.text('Supino reto'));
     expect(text.style?.color, StandardAppTheme.data().colorScheme.onSurface);
-    expect(find.text('Concluir exercicio'), findsOneWidget);
+    expect(find.text('Concluir exercício'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -320,12 +320,12 @@ void main() {
 
     await _completeWarmup(tester);
 
-    expect(find.text('Editar configuracao'), findsNothing);
-    expect(find.textContaining('Nenhuma serie registrada'), findsNothing);
+    expect(find.text('Editar configuração'), findsNothing);
+    expect(find.textContaining('Nenhuma série registrada'), findsNothing);
     expect(find.textContaining('Volume:'), findsNothing);
-    expect(find.textContaining('Series registradas:'), findsNothing);
+    expect(find.textContaining('Séries registradas:'), findsNothing);
     expect(find.text('OBS'), findsOneWidget);
-    expect(find.text('Concluir exercicio'), findsOneWidget);
+    expect(find.text('Concluir exercício'), findsOneWidget);
   });
 
   testWidgets('focused exercise card does not invent a modification',
@@ -411,7 +411,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('75%'), findsOneWidget);
-    expect(find.text('Aquecimento concluido'), findsNothing);
+    expect(find.text('Aquecimento concluído'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -432,7 +432,7 @@ void main() {
     );
 
     await _completeWarmup(tester);
-    await tester.tap(find.text('Adicionar serie'));
+    await tester.tap(find.text('Adicionar série'));
     await tester.pumpAndSettle();
 
     final weightField = find.byKey(const Key('set-weight-field'));
@@ -445,16 +445,16 @@ void main() {
     await tester.tap(find.byTooltip('Diminuir 10 kg'));
     await tester.pump();
     expect(tester.widget<TextField>(weightField).controller!.text, '35,5');
-    expect(find.textContaining('Serie 1:'), findsNothing);
+    expect(find.textContaining('Série 1:'), findsNothing);
 
-    await tester.tap(find.byTooltip('Diminuir repeticoes'));
+    await tester.tap(find.byTooltip('Diminuir repetições'));
     await tester.pump();
     expect(_inDialog('11'), findsOneWidget);
 
     await tester.tap(find.text('Adicionar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Serie 1: 11 reps, 35,5 kg'), findsOneWidget);
+    expect(find.text('Série 1: 11 reps, 35,5 kg'), findsOneWidget);
   });
 
   testWidgets('set dialog fits a narrow phone', (tester) async {
@@ -478,7 +478,7 @@ void main() {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1;
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Adicionar serie'));
+    await tester.tap(find.text('Adicionar série'));
     await tester.pumpAndSettle();
 
     expect(find.byTooltip('Aumentar 10 kg'), findsOneWidget);
@@ -501,7 +501,7 @@ void main() {
     );
 
     await _completeWarmup(tester);
-    await tester.tap(find.text('Adicionar serie'));
+    await tester.tap(find.text('Adicionar série'));
     await tester.pumpAndSettle();
 
     final weightField = find.byKey(const Key('set-weight-field'));
@@ -510,7 +510,7 @@ void main() {
     await tester.tap(find.text('Adicionar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Serie 1: 12 reps, 25,7 kg'), findsOneWidget);
+    expect(find.text('Série 1: 12 reps, 25,7 kg'), findsOneWidget);
   });
 
   testWidgets('invalid typed weight blocks Adicionar', (tester) async {
@@ -529,7 +529,7 @@ void main() {
     );
 
     await _completeWarmup(tester);
-    await tester.tap(find.text('Adicionar serie'));
+    await tester.tap(find.text('Adicionar série'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(const Key('set-weight-field')), '');
@@ -556,7 +556,7 @@ void main() {
     );
 
     await _completeWarmup(tester);
-    await tester.tap(find.text('Adicionar serie'));
+    await tester.tap(find.text('Adicionar série'));
     await tester.pumpAndSettle();
 
     final weightField = find.byKey(const Key('set-weight-field'));
@@ -588,12 +588,22 @@ void main() {
 
     await _completeWarmup(tester);
     await _addFocusedSet(tester);
-    await tester.tap(find.text('Concluir exercicio'));
+    await tester.tap(find.text('Concluir exercício'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Percepcao de esforco'), findsOneWidget);
+    expect(find.text('Percepção de esforço'), findsOneWidget);
     expect(find.text('Adequado'), findsOneWidget);
     expect(find.textContaining('Não realizado'), findsNothing);
+    // "Concluído com menos..." sit inside the outlined FADIGA group.
+    expect(find.text('FADIGA'), findsOneWidget);
+    final group = find.byKey(const Key('effort-fatigue-group'));
+    expect(
+      find.descendant(
+          of: group, matching: find.text('Concluído com menos carga')),
+      findsOneWidget,
+    );
+    expect(find.descendant(of: group, matching: find.text('Adequado')),
+        findsNothing);
   });
 
   testWidgets('maximum CRT overlay does not block workout interaction',
@@ -631,7 +641,7 @@ void main() {
 
     await _completeWarmup(tester);
 
-    expect(find.text('Concluir exercicio'), findsOneWidget);
+    expect(find.text('Concluir exercício'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
@@ -675,16 +685,16 @@ Future<void> _completeWarmup(WidgetTester tester, {String? target}) async {
 
 Future<void> _completeFocusedExercise(WidgetTester tester) async {
   await _addFocusedSet(tester);
-  await tester.tap(find.text('Concluir exercicio'));
+  await tester.tap(find.text('Concluir exercício'));
   await tester.pumpAndSettle();
   await tester.tap(find.text('Adequado'));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Concluir maquina'));
+  await tester.tap(find.text('Concluir máquina'));
   await tester.pumpAndSettle();
 }
 
 Future<void> _addFocusedSet(WidgetTester tester) async {
-  await tester.tap(find.text('Adicionar serie'));
+  await tester.tap(find.text('Adicionar série'));
   await tester.pumpAndSettle();
   await tester.tap(find.text('Adicionar'));
   await tester.pumpAndSettle();

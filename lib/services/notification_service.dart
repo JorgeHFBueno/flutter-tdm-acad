@@ -39,7 +39,7 @@ class NotificationService {
         onError: (_) {},
       );
     } catch (error) {
-      debugPrint('Push nao registrado: $error');
+      debugPrint('Push não registrado: $error');
     }
   }
 

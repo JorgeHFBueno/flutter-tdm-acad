@@ -38,7 +38,7 @@ void main() {
 
     test('uses fallback category for unknown exercise', () {
       expect(
-        resolveExerciseCategory('Exercicio legado'),
+        resolveExerciseCategory('Exercício legado'),
         fallbackExerciseCategory,
       );
     });

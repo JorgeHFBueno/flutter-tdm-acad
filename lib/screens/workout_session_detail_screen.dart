@@ -194,7 +194,7 @@ class _WorkoutSessionDetailScreenState
         ? 'Sem meta'
         : '${exercise.configuredSets}';
     final reps = exercise.configuredRepetitions == null
-        ? 'sem repeticoes'
+        ? 'sem repetições'
         : '${exercise.configuredRepetitions}';
     final weight = exercise.configuredWeightKg == null
         ? 'sem peso'
