@@ -68,6 +68,9 @@
       font-weight: 700;
     }
     html, body { margin: 0; height: 100%; background: #080603; }
+    /* The whole Flutter canvas is one element: without this, Android
+       browsers flash a blue tap highlight over the screen on every tap. */
+    * { -webkit-tap-highlight-color: transparent; }
     #vanguard-loading {
       position: fixed; inset: 0; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 18px;
