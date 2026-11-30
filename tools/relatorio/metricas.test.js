@@ -138,7 +138,7 @@ test('cardio is summarized apart from kg volume', () => {
     ...extra,
   });
   const sessions = [
-    session('2026-11-10T07:00', [cardio('A pé', 30, 5), cardio('Bicicleta', null, null, { status: 'skipped', perceivedEffort: 'skipped_replaced' })]),
+    session('2026-11-10T07:00', [warmup('skipped'), cardio('A pé', 30, 5), cardio('Bicicleta', null, null, { status: 'skipped', perceivedEffort: 'skipped_replaced' })]),
     session('2026-11-12T07:00', [cardio('A pé', 40, 6)]),
     session('2026-11-13T19:00', [ex('supino', [[10, 40]])]),
   ];
@@ -151,6 +151,7 @@ test('cardio is summarized apart from kg volume', () => {
   assert.equal(r.exercicios.length, 1);
   assert.deepEqual(r.naoRealizados.substituida, []);
   assert.deepEqual(r.percepcao, { adequate: 3 });
+  assert.deepEqual(r.aquecimento, { feitos: 0, pulados: 0 });
   assert.deepEqual(r.treinos[0].cardio, [{ nome: 'A pé', minutos: 30, km: 5 }]);
 });
 

@@ -304,7 +304,10 @@ function computePeriodMetrics({ sessions, events = [], range, previousRange, pro
   const byCategory = {};
   const notDone = { fadiga: [], tempo: [], substituida: [], semMotivo: [] };
   for (const session of current) {
+    // Cardio-only sessions have no warmup to count.
+    const cardioOnly = (session.exercises || []).every((e) => e.isWarmup || e.cardio);
     for (const exercise of session.exercises || []) {
+      if (exercise.isWarmup && cardioOnly) continue;
       if (exercise.isWarmup) {
         if (exercise.status === 'skipped') warmupSkipped += 1;
         else if (workSets(exercise).length > 0) warmupDone += 1;

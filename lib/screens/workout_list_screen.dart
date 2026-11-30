@@ -233,13 +233,9 @@ class _WorkoutListScreenState extends State<WorkoutListScreen> {
     }
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => WorkoutExecutionScreen(
-          workout: workout,
-          machines: resolveWorkoutMachines(
-            workout,
-            machinesById,
-          ),
-        ),
+        // No machines passed: the screen loads them with the catalog data
+        // (type, per-side load, scientific name) the session snapshot needs.
+        builder: (_) => WorkoutExecutionScreen(workout: workout),
       ),
     );
   }
