@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -11,7 +13,7 @@ import '../models/workout.dart';
 import '../services/machine_history_service.dart';
 import '../services/machine_catalog_service.dart';
 import '../services/workout_service.dart';
-import 'machine_history_screen.dart';
+import '../services/workout_machine_options_service.dart';
 
 class WorkoutCreationScreen extends StatefulWidget {
   const WorkoutCreationScreen({super.key, this.embedInScaffold = true});
@@ -29,22 +31,25 @@ class _WorkoutCreationScreenState extends State<WorkoutCreationScreen> {
   final MachineCatalogService _catalogService = MachineCatalogService();
   final List<String> _selectedMachineIds = [];
   List<MachineProfile> _machines = const [];
+  Set<String> _registeredIds = const {};
+  StreamSubscription<WorkoutMachineOptions>? _machinesSub;
   bool _isLoading = true;
   bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
-    _loadMachines();
+    _watchMachines();
   }
 
   @override
   void dispose() {
+    _machinesSub?.cancel();
     _nameController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadMachines() async {
+  Future<void> _watchMachines() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       setState(() => _isLoading = false);
@@ -52,25 +57,26 @@ class _WorkoutCreationScreenState extends State<WorkoutCreationScreen> {
     }
     try {
       await _catalogService.importLocalCatalogOnce(user.uid);
-      final results = await Future.wait([
-        _machineService.listForUser(user.uid),
-        _catalogService.listCatalog(),
-      ]);
-      final machines = resolveProfilesFromCatalog(
-        results[0] as List<MachineProfile>,
-        indexMachineCatalog(results[1] as dynamic),
-        activeOnly: true,
-      );
+    } catch (_) {
+      // The catalog may already exist; the watch below reports real errors.
+    }
+    if (!mounted) return;
+    _machinesSub = watchWorkoutMachineOptions(
+      ownerUid: user.uid,
+      machineService: _machineService,
+      catalogService: _catalogService,
+    ).listen((options) {
       if (!mounted) return;
       setState(() {
-        _machines = machines;
+        _machines = options.machines;
+        _registeredIds = options.registeredIds;
         _isLoading = false;
       });
-    } catch (_) {
+    }, onError: (_) {
       if (!mounted) return;
       setState(() => _isLoading = false);
       _showSnackBar('Erro ao carregar maquinas.');
-    }
+    });
   }
 
   Future<void> _saveWorkout() async {
@@ -91,6 +97,15 @@ class _WorkoutCreationScreenState extends State<WorkoutCreationScreen> {
     if (_isSaving) return;
     setState(() => _isSaving = true);
     try {
+      await ensureWorkoutMachineProfiles(
+        ownerUid: user.uid,
+        machineIds: _selectedMachineIds,
+        machinesById: {
+          for (final machine in _machines) machine.exerciseId: machine,
+        },
+        registeredIds: _registeredIds,
+        machineService: _machineService,
+      );
       await _workoutService.createWorkout(
         Workout(
           name: _nameController.text.trim(),
@@ -157,20 +172,7 @@ class _WorkoutCreationScreenState extends State<WorkoutCreationScreen> {
       return const Center(child: CircularProgressIndicator());
     }
     if (_machines.isEmpty) {
-      return AppStateMessage.empty(
-        'Cadastre uma maquina antes de criar um treino.',
-        action: ElevatedButton.icon(
-          icon: const Icon(Icons.add),
-          label: const Text('Cadastrar maquina'),
-          onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const MachinesScreen(),
-              ),
-            );
-          },
-        ),
-      );
+      return AppStateMessage.empty('Nenhuma maquina disponivel no catalogo.');
     }
 
     final machinesById = {
@@ -206,7 +208,10 @@ class _WorkoutCreationScreenState extends State<WorkoutCreationScreen> {
                     CheckboxListTile(
                       value: _selectedMachineIds.contains(machine.exerciseId),
                       title: Text(machine.exerciseName),
-                      subtitle: _MachineSubtitle(machine: machine),
+                      subtitle: _MachineSubtitle(
+                        machine: machine,
+                        registered: _registeredIds.contains(machine.exerciseId),
+                      ),
                       onChanged: (checked) =>
                           _toggleMachine(machine.exerciseId, checked == true),
                     ),
@@ -270,12 +275,14 @@ class _WorkoutCreationScreenState extends State<WorkoutCreationScreen> {
 }
 
 class _MachineSubtitle extends StatelessWidget {
-  const _MachineSubtitle({required this.machine});
+  const _MachineSubtitle({required this.machine, required this.registered});
 
   final MachineProfile machine;
+  final bool registered;
 
   @override
   Widget build(BuildContext context) {
+    if (!registered) return const Text('Sem meta: defina no primeiro treino');
     final config = resolveExerciseConfiguration(machine: machine);
     final observation = machine.observationText.trim();
     return Column(

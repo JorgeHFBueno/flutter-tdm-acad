@@ -1,3 +1,4 @@
+import '../data/exercise_catalog.dart';
 import '../data/machine_catalog_seed.dart';
 import 'machine_catalog_item.dart';
 import 'machine_history.dart';
@@ -172,3 +173,45 @@ List<MachineProfile> resolveProfilesFromCatalog(
               catalogLoadPerSide: catalog.loadPerSide,
             ),
     ];
+
+/// Machines a workout can use: every active catalog item. [registeredIds]
+/// are the ones with a saved profile; the others get an empty profile (no
+/// goal yet) here, and it is saved when the workout is.
+typedef WorkoutMachineOptions = ({
+  List<MachineProfile> machines,
+  Set<String> registeredIds,
+});
+
+WorkoutMachineOptions workoutMachineOptions(
+  Iterable<MachineProfile> profiles,
+  Iterable<MachineCatalogItem> catalog, {
+  required String ownerUid,
+  Set<String> preserveIds = const {},
+}) {
+  final registered = resolveProfilesFromCatalog(
+    profiles,
+    indexMachineCatalog(catalog),
+    activeOnly: true,
+    preserveIds: preserveIds,
+  );
+  final profileIds = {for (final profile in profiles) profile.exerciseId};
+  return (
+    machines: [
+      ...registered,
+      for (final item in catalog)
+        if (!item.isRetired &&
+            !profileIds.contains(item.id) &&
+            !isSyntheticWarmupExerciseId(item.id))
+          MachineProfile(
+            exerciseId: item.id,
+            exerciseName: item.popularName,
+            category: item.category,
+            ownerUid: ownerUid,
+            catalogScientificName: item.scientificName,
+            catalogType: item.type,
+            catalogLoadPerSide: item.loadPerSide,
+          ),
+    ],
+    registeredIds: {for (final profile in registered) profile.exerciseId},
+  );
+}

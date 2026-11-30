@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -14,7 +16,7 @@ import '../models/workout_session.dart';
 import '../services/machine_history_service.dart';
 import '../services/machine_catalog_service.dart';
 import '../services/workout_service.dart';
-import 'machine_history_screen.dart';
+import '../services/workout_machine_options_service.dart';
 
 class WorkoutEditScreen extends StatefulWidget {
   const WorkoutEditScreen({super.key, required this.workout});
@@ -32,7 +34,9 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
   final MachineCatalogService _catalogService = MachineCatalogService();
   late List<String> _selectedMachineIds;
   List<MachineProfile> _machines = const [];
+  Set<String> _registeredIds = const {};
   Set<String> _addedFromSessions = const {};
+  StreamSubscription<WorkoutMachineOptions>? _machinesSub;
   bool _isLoading = true;
   bool _isSaving = false;
 
@@ -41,16 +45,17 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
     super.initState();
     _nameController = TextEditingController(text: widget.workout.name);
     _selectedMachineIds = List.of(widget.workout.machineIds);
-    _loadMachines();
+    _watchMachines();
   }
 
   @override
   void dispose() {
+    _machinesSub?.cancel();
     _nameController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadMachines() async {
+  Future<void> _watchMachines() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       setState(() => _isLoading = false);
@@ -58,37 +63,42 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
     }
     try {
       await _catalogService.importLocalCatalogOnce(user.uid);
-      final results = await Future.wait([
-        _machineService.listForUser(user.uid),
-        _catalogService.listCatalog(),
-      ]);
-      final sessions = await _loadSessions(user.uid);
-      final machines = resolveProfilesFromCatalog(
-        results[0] as List<MachineProfile>,
-        indexMachineCatalog(results[1] as dynamic),
-        activeOnly: true,
-        preserveIds: widget.workout.machineIds.toSet(),
-      );
-      final available = {for (final m in machines) m.exerciseId};
-      final added = machinesAddedDuringSessions(
-        sessions,
-        workoutMachineIds: widget.workout.machineIds,
-        since: widget.workout.updatedAt,
-      ).where(available.contains).toList();
+    } catch (_) {
+      // The catalog may already exist; the watch below reports real errors.
+    }
+    final sessions = await _loadSessions(user.uid);
+    if (!mounted) return;
+    var first = true;
+    _machinesSub = watchWorkoutMachineOptions(
+      ownerUid: user.uid,
+      machineService: _machineService,
+      catalogService: _catalogService,
+      preserveIds: widget.workout.machineIds.toSet(),
+    ).listen((options) {
       if (!mounted) return;
       setState(() {
-        _machines = machines;
+        _machines = options.machines;
+        _registeredIds = options.registeredIds;
+        _isLoading = false;
+        // Machines done outside the plan are pre-selected only once.
+        if (!first) return;
+        first = false;
+        final available = {for (final m in options.machines) m.exerciseId};
+        final added = machinesAddedDuringSessions(
+          sessions,
+          workoutMachineIds: widget.workout.machineIds,
+          since: widget.workout.updatedAt,
+        ).where(available.contains).toList();
         _addedFromSessions = added.toSet();
         for (final id in added) {
           if (!_selectedMachineIds.contains(id)) _selectedMachineIds.add(id);
         }
-        _isLoading = false;
       });
-    } catch (_) {
+    }, onError: (_) {
       if (!mounted) return;
       setState(() => _isLoading = false);
       _showSnackBar('Erro ao carregar maquinas.');
-    }
+    });
   }
 
   /// Sessions of this workout; a failure here must not block editing.
@@ -114,6 +124,15 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
 
     setState(() => _isSaving = true);
     try {
+      await ensureWorkoutMachineProfiles(
+        ownerUid: widget.workout.ownerUid,
+        machineIds: _selectedMachineIds,
+        machinesById: {
+          for (final machine in _machines) machine.exerciseId: machine,
+        },
+        registeredIds: _registeredIds,
+        machineService: _machineService,
+      );
       await _workoutService.updateWorkout(
         Workout(
           id: widget.workout.id,
@@ -217,19 +236,8 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
             child: ListView(
               children: [
                 if (_machines.isEmpty)
-                  ListTile(
-                    title: const Text('Nenhuma maquina cadastrada.'),
-                    trailing: TextButton.icon(
-                      icon: const Icon(Icons.add),
-                      label: const Text('Cadastrar maquina'),
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const MachinesScreen(),
-                          ),
-                        );
-                      },
-                    ),
+                  const ListTile(
+                    title: Text('Nenhuma maquina disponivel no catalogo.'),
                   ),
                 for (final group in groupMachinesByCategory(_machines)) ...[
                   _CategoryHeader(
@@ -243,7 +251,10 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
                             ? '${machine.exerciseName} (nova)'
                             : machine.exerciseName,
                       ),
-                      subtitle: _MachineSubtitle(machine: machine),
+                      subtitle: _MachineSubtitle(
+                        machine: machine,
+                        registered: _registeredIds.contains(machine.exerciseId),
+                      ),
                       onChanged: (checked) =>
                           _toggleMachine(machine.exerciseId, checked == true),
                     ),
@@ -325,12 +336,14 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
 }
 
 class _MachineSubtitle extends StatelessWidget {
-  const _MachineSubtitle({required this.machine});
+  const _MachineSubtitle({required this.machine, required this.registered});
 
   final MachineProfile machine;
+  final bool registered;
 
   @override
   Widget build(BuildContext context) {
+    if (!registered) return const Text('Sem meta: defina no primeiro treino');
     final config = resolveExerciseConfiguration(machine: machine);
     final observation = machine.observationText.trim();
     return Column(
