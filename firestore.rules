@@ -44,6 +44,34 @@ service cloud.firestore {
       allow read, write: if signedIn();
     }
 
+    // Ranking: best marks per person and machine, id "{uid}_{machineId}".
+    // Everyone signed in reads; each person writes only their own entries.
+    function validMark(mark) {
+      return mark is map && mark.valor is number && mark.valor > 0
+        && mark.valor < 2000;
+    }
+    function validRankingEntry(entryId) {
+      let data = request.resource.data;
+      return data.uid == request.auth.uid
+        && entryId == request.auth.uid + '_' + data.machineId
+        && data.displayName is string && data.displayName.size() <= 60
+        && (!('carga' in data) || validMark(data.carga))
+        && (!('rm1' in data) || validMark(data.rm1))
+        && (!('relativa' in data) || validMark(data.relativa));
+    }
+    match /ranking/{entryId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && validRankingEntry(entryId);
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // Ranking settings (config/ranking.ocultos: uids left out, e.g. test
+    // accounts). Edited only in the Firebase console.
+    match /config/{docId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
     // Anything else (e.g. the legacy root /workouts) is closed.
   }
 }

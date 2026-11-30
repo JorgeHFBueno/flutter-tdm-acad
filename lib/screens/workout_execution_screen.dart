@@ -27,6 +27,7 @@ import '../models/workout_machine_resolution.dart';
 import '../models/workout_session.dart';
 import '../services/machine_history_service.dart';
 import '../services/machine_catalog_service.dart';
+import '../services/ranking_service.dart';
 
 class WorkoutExecutionScreen extends StatefulWidget {
   const WorkoutExecutionScreen({
@@ -1418,6 +1419,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
         completions: completions,
         completionEvents: completionEvents,
       );
+      unawaited(_recordRanking(user, exercisesForSession, finishedAt));
       if (!mounted) return;
       _phase = WorkoutExecutionPhase.completed;
       _showSnackBar('Treino salvo no histórico!');
@@ -1433,6 +1435,31 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
+  }
+
+  /// Ranking is a side effect of a saved workout: it never reports an error
+  /// to the save itself.
+  Future<void> _recordRanking(
+    User user,
+    List<ExerciseExecution> exercises,
+    DateTime at,
+  ) async {
+    try {
+      await RankingService().recordSession(
+        uid: user.uid,
+        displayName: _rankingName(user),
+        exercises: exercises,
+        at: at,
+      );
+    } catch (error) {
+      debugPrint('Ranking não atualizado: $error');
+    }
+  }
+
+  String _rankingName(User user) {
+    final name = user.displayName?.trim() ?? '';
+    if (name.isNotEmpty) return name;
+    return (user.email ?? '').split('@').first;
   }
 
   Future<List<SessionExerciseEntry>?> _entriesForWorkoutFinish() async {

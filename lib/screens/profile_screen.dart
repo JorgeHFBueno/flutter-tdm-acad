@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../models/body_profile.dart';
 import '../models/cardio.dart' show parseDecimal;
 import '../services/body_profile_service.dart';
+import '../services/ranking_service.dart';
 
 /// Birth date, height, sex, goal and the weighing history.
 class ProfileScreen extends StatefulWidget {
@@ -106,6 +107,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (user != null && user.displayName != name) {
         await user.updateDisplayName(name);
       }
+      // The ranking shows this name to the others.
+      await RankingService().updateDisplayName(widget.uid, name);
       _showSnackBar('Perfil salvo.');
     } catch (_) {
       _showSnackBar('Erro ao salvar o perfil.');

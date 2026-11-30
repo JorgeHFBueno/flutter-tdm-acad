@@ -1,0 +1,256 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../components/ui/app_panel.dart';
+import '../components/ui/app_state_message.dart';
+import '../models/machine_catalog_item.dart';
+import '../models/machine_catalog_view.dart';
+import '../models/machine_configuration.dart';
+import '../models/ranking.dart';
+import '../services/machine_catalog_service.dart';
+import '../services/ranking_service.dart';
+
+/// Ranking with three tabs (Carga, 1RM, Relativa). Each category shows the
+/// machine most people did, one row per person.
+class RankingScreen extends StatefulWidget {
+  const RankingScreen({super.key});
+
+  @override
+  State<RankingScreen> createState() => _RankingScreenState();
+}
+
+class _RankingScreenState extends State<RankingScreen> {
+  final RankingService _ranking = RankingService();
+  final MachineCatalogService _catalog = MachineCatalogService();
+  late final Stream<List<RankingEntry>> _entries = _ranking.watchEntries();
+  late final Stream<List<MachineCatalogItem>> _items = _catalog.watchCatalog();
+  late final Stream<Set<String>> _hidden = _ranking.watchHiddenUids();
+
+  /// Machine picked per category; shared by the three tabs.
+  final Map<String, String> _chosen = {};
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: RankingMetric.values.length,
+      child: Column(
+        children: [
+          TabBar(
+            tabs: [
+              for (final metric in RankingMetric.values)
+                Tab(text: metric.label),
+            ],
+          ),
+          Expanded(
+            child: StreamBuilder<List<RankingEntry>>(
+              stream: _entries,
+              builder: (context, entriesSnap) {
+                return StreamBuilder<List<MachineCatalogItem>>(
+                  stream: _items,
+                  builder: (context, itemsSnap) {
+                    return StreamBuilder<Set<String>>(
+                      stream: _hidden,
+                      initialData: const {},
+                      builder: (context, hiddenSnap) {
+                        if (entriesSnap.hasError || itemsSnap.hasError) {
+                          return AppStateMessage.error(
+                              'Erro ao carregar o ranking.');
+                        }
+                        if (!entriesSnap.hasData || !itemsSnap.hasData) {
+                          return const Center(
+                              child: CircularProgressIndicator());
+                        }
+                        final catalog = indexMachineCatalog(itemsSnap.data!);
+                        return TabBarView(
+                          children: [
+                            for (final metric in RankingMetric.values)
+                              RankingMetricView(
+                                boards: buildRankingBoards(
+                                  entries: entriesSnap.data!,
+                                  catalogById: catalog,
+                                  metric: metric,
+                                  hiddenUids: hiddenSnap.data ?? const {},
+                                  chosen: _chosen,
+                                ),
+                                metric: metric,
+                                currentUid:
+                                    FirebaseAuth.instance.currentUser?.uid,
+                                onChoose: (category, machineId) => setState(
+                                    () => _chosen[category] = machineId),
+                              ),
+                          ],
+                        );
+                      },
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class RankingMetricView extends StatelessWidget {
+  const RankingMetricView({
+    super.key,
+    required this.boards,
+    required this.metric,
+    required this.onChoose,
+    this.currentUid,
+  });
+
+  final List<RankingBoard> boards;
+  final RankingMetric metric;
+
+  /// Highlights this person's rows.
+  final String? currentUid;
+  final void Function(String category, String machineId) onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    if (boards.isEmpty) {
+      return AppStateMessage.empty(metric == RankingMetric.relativa
+          ? 'Sem marcas ainda. A carga relativa precisa de uma pesagem no Perfil.'
+          : 'Sem marcas ainda. Os treinos concluídos entram aqui.');
+    }
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(_explanation(metric),
+            style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 12),
+        for (final board in boards)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: _BoardPanel(
+              board: board,
+              metric: metric,
+              currentUid: currentUid,
+              onChoose: (id) => onChoose(board.category, id),
+            ),
+          ),
+      ],
+    );
+  }
+
+  static String _explanation(RankingMetric metric) => switch (metric) {
+        RankingMetric.carga =>
+          'Maior carga numa série (carga por lado conta os dois lados).',
+        RankingMetric.rm1 =>
+          'Carga máxima estimada para 1 repetição (fórmula de Epley).',
+        RankingMetric.relativa =>
+          'Maior carga dividida pelo peso do corpo na data do treino.',
+      };
+}
+
+class _BoardPanel extends StatelessWidget {
+  const _BoardPanel({
+    required this.board,
+    required this.metric,
+    required this.onChoose,
+    this.currentUid,
+  });
+
+  final RankingBoard board;
+  final RankingMetric metric;
+  final ValueChanged<String> onChoose;
+  final String? currentUid;
+
+  @override
+  Widget build(BuildContext context) {
+    final me = currentUid;
+    return AppPanel(
+      title: MachineCatalogCategory.display(board.category).toUpperCase(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DropdownButton<String>(
+            isExpanded: true,
+            value: board.machineId,
+            underline: const SizedBox.shrink(),
+            items: [
+              for (final option in board.machines)
+                DropdownMenuItem(
+                  value: option.machineId,
+                  child: Text(
+                    '${option.name} (${option.people} '
+                    '${option.people == 1 ? 'pessoa' : 'pessoas'})',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: board.machines.length < 2
+                ? null
+                : (id) {
+                    if (id != null) onChoose(id);
+                  },
+          ),
+          const SizedBox(height: 4),
+          for (final row in board.rows)
+            _RankingRowTile(row: row, metric: metric, isMe: row.uid == me),
+        ],
+      ),
+    );
+  }
+}
+
+class _RankingRowTile extends StatelessWidget {
+  const _RankingRowTile({
+    required this.row,
+    required this.metric,
+    required this.isMe,
+  });
+
+  final RankingRow row;
+  final RankingMetric metric;
+  final bool isMe;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final strong = theme.textTheme.titleMedium?.copyWith(
+      fontWeight: isMe ? FontWeight.w900 : FontWeight.w600,
+      color: isMe ? theme.colorScheme.primary : null,
+    );
+    final mark = row.mark;
+    final date =
+        mark.at == null ? '' : ' · ${DateFormat('dd/MM/yy').format(mark.at!)}';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 36,
+            child: Text('${row.position}º', style: strong),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(isMe ? '${row.name} (você)' : row.name,
+                    style: strong, overflow: TextOverflow.ellipsis),
+                Text(
+                  '${formatKg(mark.loadKg)} × ${mark.reps} reps$date',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          Text(rankingValueLabel(metric, mark.value), style: strong),
+        ],
+      ),
+    );
+  }
+}
+
+/// "80 kg", "93,3 kg" or "1,25× peso".
+String rankingValueLabel(RankingMetric metric, double value) =>
+    switch (metric) {
+      RankingMetric.relativa =>
+        '${value.toStringAsFixed(2).replaceAll('.', ',')}× peso',
+      _ => formatKg((value * 10).round() / 10),
+    };

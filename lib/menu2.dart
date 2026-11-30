@@ -9,6 +9,7 @@ import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/machine_history_screen.dart';
 import 'screens/profile_screen.dart';
+import 'screens/ranking_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/workout_creation_screen.dart';
 import 'screens/workout_analysis_history_screen.dart';
@@ -46,6 +47,11 @@ class _Menu2State extends State<Menu2> {
         title: 'Lista de treinos',
         builder: () => const WorkoutListScreen(embedInScaffold: false),
         icon: Icons.list_alt,
+      ),
+      _MenuPage(
+        title: 'Ranking',
+        builder: () => const RankingScreen(),
+        icon: Icons.emoji_events_outlined,
       ),
       _MenuPage(
         title: 'Configurações',
