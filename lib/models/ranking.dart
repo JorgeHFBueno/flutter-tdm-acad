@@ -311,3 +311,48 @@ RankingBoard _board(
     ],
   );
 }
+
+/// One category of the Início summary: where [uid] stands on the machine
+/// shown for it. [leader] is null when [uid] is first.
+class RankingSummaryLine {
+  const RankingSummaryLine({
+    required this.category,
+    required this.machineName,
+    required this.position,
+    required this.total,
+    required this.mine,
+    this.leader,
+  });
+
+  final String category;
+  final String machineName;
+  final int position;
+  final int total;
+  final RankingMark mine;
+  final RankingRow? leader;
+}
+
+/// Lines for the categories where [uid] has a mark on the machine shown.
+/// [boards] must list every person (build them with a large `top`).
+List<RankingSummaryLine> rankingSummary(
+  List<RankingBoard> boards,
+  String uid,
+) {
+  final lines = <RankingSummaryLine>[];
+  for (final board in boards) {
+    final index = board.rows.indexWhere((row) => row.uid == uid);
+    if (index < 0) continue;
+    final machine = board.machines.firstWhere(
+      (option) => option.machineId == board.machineId,
+    );
+    lines.add(RankingSummaryLine(
+      category: board.category,
+      machineName: machine.name,
+      position: board.rows[index].position,
+      total: board.rows.length,
+      mine: board.rows[index].mark,
+      leader: index == 0 ? null : board.rows.first,
+    ));
+  }
+  return lines;
+}

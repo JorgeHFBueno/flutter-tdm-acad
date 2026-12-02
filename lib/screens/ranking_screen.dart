@@ -254,3 +254,165 @@ String rankingValueLabel(RankingMetric metric, double value) =>
         '${value.toStringAsFixed(2).replaceAll('.', ',')}× peso',
       _ => formatKg((value * 10).round() / 10),
     };
+
+/// Início panel: where the signed-in person stands per category (Carga tab).
+/// "ver tudo" opens the full Ranking.
+class RankingSummaryPanel extends StatefulWidget {
+  const RankingSummaryPanel({super.key, required this.uid});
+
+  final String uid;
+
+  @override
+  State<RankingSummaryPanel> createState() => _RankingSummaryPanelState();
+}
+
+class _RankingSummaryPanelState extends State<RankingSummaryPanel> {
+  final RankingService _ranking = RankingService();
+  final MachineCatalogService _catalog = MachineCatalogService();
+  late final Stream<List<RankingEntry>> _entries = _ranking.watchEntries();
+  late final Stream<List<MachineCatalogItem>> _items = _catalog.watchCatalog();
+  late final Stream<Set<String>> _hidden = _ranking.watchHiddenUids();
+
+  void _openRanking() {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: const Text('Ranking')),
+        body: const RankingScreen(),
+      ),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<RankingEntry>>(
+      stream: _entries,
+      builder: (context, entriesSnap) {
+        return StreamBuilder<List<MachineCatalogItem>>(
+          stream: _items,
+          builder: (context, itemsSnap) {
+            return StreamBuilder<Set<String>>(
+              stream: _hidden,
+              initialData: const {},
+              builder: (context, hiddenSnap) {
+                final lines = entriesSnap.hasData && itemsSnap.hasData
+                    ? rankingSummary(
+                        buildRankingBoards(
+                          entries: entriesSnap.data!,
+                          catalogById: indexMachineCatalog(itemsSnap.data!),
+                          metric: RankingMetric.carga,
+                          hiddenUids: hiddenSnap.data ?? const {},
+                          top: 1000,
+                        ),
+                        widget.uid,
+                      )
+                    : null;
+                return RankingSummaryView(lines: lines, onOpen: _openRanking);
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+/// The panel body; [lines] null while loading.
+class RankingSummaryView extends StatelessWidget {
+  const RankingSummaryView({
+    super.key,
+    required this.lines,
+    required this.onOpen,
+  });
+
+  final List<RankingSummaryLine>? lines;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final lines = this.lines;
+    return AppPanel(
+      title: 'RANKING',
+      trailing: TextButton(
+        onPressed: onOpen,
+        child: const Text('ver tudo ›'),
+      ),
+      child: lines == null
+          ? const Padding(
+              padding: EdgeInsets.all(12),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          : lines.isEmpty
+              ? Text(
+                  'Você ainda não está no ranking. Conclua um treino para entrar.',
+                  style: theme.textTheme.bodySmall,
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final line in lines)
+                      InkWell(
+                        onTap: onOpen,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: _SummaryLine(line: line),
+                        ),
+                      ),
+                  ],
+                ),
+    );
+  }
+}
+
+class _SummaryLine extends StatelessWidget {
+  const _SummaryLine({required this.line});
+
+  final RankingSummaryLine line;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final leader = line.leader;
+    final first = line.position == 1;
+    return Row(
+      children: [
+        SizedBox(
+          width: 40,
+          child: Text(
+            '${line.position}º',
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w900,
+              color: first ? theme.colorScheme.primary : null,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${MachineCatalogCategory.display(line.category).toUpperCase()}'
+                ' · ${line.machineName}',
+                style: theme.textTheme.labelLarge,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                leader == null
+                    ? 'de ${line.total} · líder'
+                    : 'de ${line.total} · líder: ${leader.name} '
+                        '${rankingValueLabel(RankingMetric.carga, leader.mark.value)}',
+                style: theme.textTheme.bodySmall,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+        Text(
+          rankingValueLabel(RankingMetric.carga, line.mine.value),
+          style: theme.textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w800),
+        ),
+      ],
+    );
+  }
+}

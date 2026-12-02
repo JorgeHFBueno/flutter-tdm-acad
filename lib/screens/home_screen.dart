@@ -16,6 +16,7 @@ import '../services/machine_catalog_service.dart';
 import '../services/machine_history_service.dart';
 import '../services/workout_service.dart';
 import 'workout_creation_screen.dart';
+import 'ranking_screen.dart';
 import 'workout_start.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -117,6 +118,8 @@ class _HomeScreenState extends State<HomeScreen> {
             return _buildWeek(context, user.uid, workouts);
           },
         ),
+        const SizedBox(height: 16),
+        RankingSummaryPanel(uid: user.uid),
       ],
     );
 
