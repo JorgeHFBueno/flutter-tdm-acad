@@ -634,6 +634,23 @@ class MachineService {
         .toList();
   }
 
+  /// Sessions performed since [since], newest first. Same index as the
+  /// history screen (ownerUid + performedAt).
+  Stream<List<WorkoutSession>> watchSessionsSince(
+    String ownerUid,
+    DateTime since,
+  ) {
+    return _firestore
+        .collection('workout_history')
+        .where('ownerUid', isEqualTo: ownerUid)
+        .where('performedAt', isGreaterThanOrEqualTo: Timestamp.fromDate(since))
+        .orderBy('performedAt', descending: true)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => WorkoutSession.fromMap(doc.data(), id: doc.id))
+            .toList());
+  }
+
   Stream<WorkoutSession?> watchActiveSession(String ownerUid) {
     return _firestore
         .collection('workout_history')

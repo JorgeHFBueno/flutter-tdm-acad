@@ -6,6 +6,7 @@ import '../components/ui/app_state_message.dart';
 
 import '../models/machine_catalog_item.dart';
 import '../models/machine_catalog_view.dart';
+import '../models/muscle.dart';
 import '../models/machine_configuration.dart';
 import '../models/machine_history.dart';
 import '../services/machine_catalog_service.dart';
@@ -369,6 +370,9 @@ class _CatalogEditorState extends State<_CatalogEditor> {
   late String _category;
   late String _type;
   late bool _loadPerSide;
+  // Muscle key, noMuscleKey, or null (derive from the category).
+  String? _primaryMuscle;
+  late Set<String> _secondaryMuscles;
   bool _saving = false;
 
   @override
@@ -379,6 +383,8 @@ class _CatalogEditorState extends State<_CatalogEditor> {
     _category = widget.item?.category ?? MachineCatalogCategory.outros;
     _type = widget.item?.type ?? MachineCatalogType.outro;
     _loadPerSide = widget.item?.loadPerSide ?? false;
+    _primaryMuscle = widget.item?.primaryMuscle;
+    _secondaryMuscles = {...?widget.item?.secondaryMuscles};
   }
 
   @override
@@ -435,6 +441,42 @@ class _CatalogEditorState extends State<_CatalogEditor> {
               value: _loadPerSide,
               onChanged: (value) => setState(() => _loadPerSide = value),
             ),
+            DropdownButtonFormField<String?>(
+              value: _primaryMuscle,
+              decoration: const InputDecoration(
+                  labelText: 'Músculo principal (desenho do Início)'),
+              items: [
+                const DropdownMenuItem(
+                    value: null, child: Text('Pela categoria')),
+                const DropdownMenuItem(
+                    value: noMuscleKey, child: Text('Nenhum (cardio)')),
+                for (final muscle in Muscle.values)
+                  DropdownMenuItem(
+                      value: muscle.key, child: Text(muscle.label)),
+              ],
+              onChanged: (value) => setState(() {
+                _primaryMuscle = value;
+                _secondaryMuscles.remove(value);
+              }),
+            ),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text('Músculos secundários',
+                  style: Theme.of(context).textTheme.bodySmall),
+            ),
+            const SizedBox(height: 4),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final muscle in Muscle.values)
+                if (muscle.key != _primaryMuscle)
+                  FilterChip(
+                    label: Text(muscle.label),
+                    selected: _secondaryMuscles.contains(muscle.key),
+                    onSelected: (on) => setState(() => on
+                        ? _secondaryMuscles.add(muscle.key)
+                        : _secondaryMuscles.remove(muscle.key)),
+                  ),
+            ]),
           ])),
         ),
         actions: [
@@ -453,6 +495,13 @@ class _CatalogEditorState extends State<_CatalogEditor> {
         ],
       );
 
+  List<String> _orderedSecondary() => [
+        for (final muscle in Muscle.values)
+          if (_secondaryMuscles.contains(muscle.key) &&
+              muscle.key != _primaryMuscle)
+            muscle.key,
+      ];
+
   Future<void> _save() async {
     if (!_form.currentState!.validate() || _saving) return;
     setState(() => _saving = true);
@@ -465,7 +514,9 @@ class _CatalogEditorState extends State<_CatalogEditor> {
             scientificName: _scientific.text,
             category: _category,
             type: _type,
-            loadPerSide: _loadPerSide);
+            loadPerSide: _loadPerSide,
+            primaryMuscle: _primaryMuscle,
+            secondaryMuscles: _orderedSecondary());
       } else {
         await widget.service.edit(
             id: item.id,
@@ -474,7 +525,9 @@ class _CatalogEditorState extends State<_CatalogEditor> {
             scientificName: _scientific.text,
             category: _category,
             type: _type,
-            loadPerSide: _loadPerSide);
+            loadPerSide: _loadPerSide,
+            primaryMuscle: _primaryMuscle,
+            secondaryMuscles: _orderedSecondary());
       }
       if (mounted) Navigator.pop(context);
     } catch (error) {

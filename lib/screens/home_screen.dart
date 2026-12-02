@@ -5,24 +5,54 @@ import '../components/ui/app_panel.dart';
 import '../components/ui/app_state_message.dart';
 import '../components/ui/stat_value.dart';
 import '../components/ui/status_tag.dart';
+import '../components/body/body_half.dart';
+import '../components/body/body_workout_map.dart';
+import '../models/machine_catalog_item.dart';
+import '../models/machine_catalog_view.dart';
+import '../models/muscle.dart';
 import '../models/workout.dart';
 import '../models/workout_session.dart';
+import '../services/machine_catalog_service.dart';
 import '../services/machine_history_service.dart';
 import '../services/workout_service.dart';
 import 'workout_creation_screen.dart';
-import 'workout_execution_screen.dart';
-import 'workout_list_screen.dart';
+import 'workout_start.dart';
 
-class HomeScreen extends StatelessWidget {
-  HomeScreen({super.key, this.embedInScaffold = true});
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key, this.embedInScaffold = true});
 
   final bool embedInScaffold;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
   final WorkoutService _workoutService = WorkoutService();
   final MachineService _machineService = const MachineService();
+  final MachineCatalogService _catalogService = MachineCatalogService();
+  final User? _user = FirebaseAuth.instance.currentUser;
+  final DateTime _weekStart = weekStart(DateTime.now());
+  late final Stream<WorkoutSession?> _active;
+  late final Stream<List<Workout>> _workouts;
+  late final Stream<List<MachineCatalogItem>> _catalog;
+  late final Stream<List<WorkoutSession>> _weekSessions;
+
+  bool get embedInScaffold => widget.embedInScaffold;
+
+  @override
+  void initState() {
+    super.initState();
+    final uid = _user?.uid ?? '';
+    _active = _machineService.watchActiveSession(uid);
+    _workouts = _workoutService.getWorkoutsForUser(uid);
+    _catalog = _catalogService.watchCatalog();
+    _weekSessions = _machineService.watchSessionsSince(uid, _weekStart);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = _user;
 
     if (user == null) {
       return _wrapContent(
@@ -51,7 +81,7 @@ class HomeScreen extends StatelessWidget {
         Text(_todayLabel(), style: theme.textTheme.bodySmall),
         const SizedBox(height: 16),
         StreamBuilder<WorkoutSession?>(
-          stream: _machineService.watchActiveSession(user.uid),
+          stream: _active,
           builder: (context, snapshot) {
             final session = snapshot.data;
             if (session == null || !session.isInProgress) {
@@ -64,7 +94,7 @@ class HomeScreen extends StatelessWidget {
           },
         ),
         StreamBuilder<List<Workout>>(
-          stream: _workoutService.getWorkoutsForUser(user.uid),
+          stream: _workouts,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Padding(
@@ -78,13 +108,13 @@ class HomeScreen extends StatelessWidget {
               return AppStateMessage.error('Erro ao carregar treinos.');
             }
 
-            final workouts = snapshot.data ?? [];
+            final workouts = (snapshot.data ?? [])
+                .where((workout) => !isRetiredWorkout(workout))
+                .toList();
             if (workouts.isEmpty) {
               return _buildEmptyState(context);
             }
-
-            final suggestedWorkout = workouts.first;
-            return _buildSuggestedWorkout(context, suggestedWorkout);
+            return _buildWeek(context, user.uid, workouts);
           },
         ),
       ],
@@ -99,6 +129,55 @@ class HomeScreen extends StatelessWidget {
         title: const Text('Início'),
       ),
       body: content,
+    );
+  }
+
+  /// This week's body map: regions done as primary (green) or secondary
+  /// (orange), and each workout with an arrow from the muscle it trains.
+  Widget _buildWeek(BuildContext context, String uid, List<Workout> workouts) {
+    final theme = Theme.of(context);
+    return StreamBuilder<List<MachineCatalogItem>>(
+      stream: _catalog,
+      builder: (context, catalogSnap) {
+        return StreamBuilder<List<WorkoutSession>>(
+          stream: _weekSessions,
+          builder: (context, sessionsSnap) {
+            if (sessionsSnap.hasError) {
+              debugPrint('Erro ao carregar a semana: ${sessionsSnap.error}');
+            }
+            final catalog = indexMachineCatalog(catalogSnap.data ?? const []);
+            final status = weeklyMuscleStatus(
+              sessionsSnap.data ?? const [],
+              catalog,
+              _weekStart,
+            );
+            return AppPanel(
+              title: 'SEMANA',
+              trailing: Text(
+                'desde ${_two(_weekStart.day)}/${_two(_weekStart.month)}',
+                style: theme.textTheme.bodySmall,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  BodyWorkoutMap(
+                    workouts: [
+                      for (final workout in workouts)
+                        BodyMapWorkout(
+                            workout, workoutMuscle(workout, catalog)),
+                    ],
+                    status: status,
+                    onStart: (workout) =>
+                        startWorkoutFlow(context, uid, workout),
+                  ),
+                  const SizedBox(height: 12),
+                  const _WeekLegend(),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -128,39 +207,6 @@ class HomeScreen extends StatelessWidget {
           );
         },
         child: const Text('Criar treino agora'),
-      ),
-    );
-  }
-
-  Widget _buildSuggestedWorkout(BuildContext context, Workout workout) {
-    final theme = Theme.of(context);
-    return AppPanel(
-      title: 'TREINO SUGERIDO',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(workout.name, style: theme.textTheme.titleLarge),
-          const SizedBox(height: 4),
-          Text(
-            '${workout.machineIds.length} máquina(s)',
-            style: theme.textTheme.bodySmall,
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.list_alt),
-              label: const Text('Ver treinos'),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const WorkoutListScreen(),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -201,48 +247,46 @@ class HomeScreen extends StatelessWidget {
             child: ElevatedButton.icon(
               icon: const Icon(Icons.play_arrow),
               label: const Text('Continuar treino'),
-              onPressed: () => _openActiveSession(context, session),
+              onPressed: () => openActiveSession(context, session),
             ),
           ),
         ],
       ),
     );
   }
+}
 
-  void _openActiveSession(BuildContext context, WorkoutSession session) {
-    final machineIds = _machineIdsFromSession(session);
-    if (machineIds.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Sessão em andamento sem exercícios válidos.'),
-        ),
-      );
-      return;
-    }
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => WorkoutExecutionScreen(
-          workout: _workoutFromSession(session, machineIds),
-          initialSession: session,
-        ),
-      ),
-    );
-  }
+class _WeekLegend extends StatelessWidget {
+  const _WeekLegend();
 
-  List<String> _machineIdsFromSession(WorkoutSession session) {
-    return [
-      for (final exercise in session.exercises)
-        if (!exercise.isWarmup && (exercise.exerciseId ?? '').trim().isNotEmpty)
-          exercise.exerciseId!.trim(),
-    ];
-  }
-
-  Workout _workoutFromSession(WorkoutSession session, List<String> machineIds) {
-    return Workout(
-      id: session.workoutId,
-      name: session.workoutName,
-      ownerUid: session.ownerUid,
-      machineIds: machineIds,
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = BodyColors(outline: theme.colorScheme.primary);
+    Widget item(Color? fill, String label) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(
+                color: fill,
+                border: Border.all(color: colors.outline),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(label, style: theme.textTheme.bodySmall),
+          ],
+        );
+    return Wrap(
+      spacing: 16,
+      runSpacing: 6,
+      alignment: WrapAlignment.center,
+      children: [
+        item(colors.primary, 'Principal'),
+        item(colors.secondary, 'Secundário'),
+        item(null, 'Não feito'),
+      ],
     );
   }
 }

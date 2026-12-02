@@ -26,6 +26,11 @@ class MachineCatalogItem {
   /// Load is entered per side (each cable stack, dumbbell or bar side).
   final bool loadPerSide;
 
+  /// Main muscle worked (Muscle key) and the ones it also works. Null or
+  /// empty: derived from [category] (see musclesOf).
+  final String? primaryMuscle;
+  final List<String> secondaryMuscles;
+
   const MachineCatalogItem({
     required this.id,
     required this.popularName,
@@ -43,6 +48,8 @@ class MachineCatalogItem {
     this.origin = machineCatalogOriginManual,
     this.scientificNamePending = false,
     this.loadPerSide = false,
+    this.primaryMuscle,
+    this.secondaryMuscles = const [],
   });
 
   factory MachineCatalogItem.fromMap(
@@ -66,6 +73,11 @@ class MachineCatalogItem {
       origin: _string(map['origem']),
       scientificNamePending: _bool(map['nome_cientifico_pendente']),
       loadPerSide: _bool(map['carga_por_lado']),
+      primaryMuscle: _optionalString(map['musculo_principal']),
+      secondaryMuscles: [
+        for (final value in (map['musculos_secundarios'] as List?) ?? const [])
+          if (value is String && value.trim().isNotEmpty) value.trim(),
+      ],
     );
   }
 
@@ -85,6 +97,8 @@ class MachineCatalogItem {
         'origem': origin,
         'nome_cientifico_pendente': scientificNamePending,
         'carga_por_lado': loadPerSide,
+        if (primaryMuscle != null) 'musculo_principal': primaryMuscle,
+        'musculos_secundarios': secondaryMuscles,
       };
 
   /// Created mid-workout and not yet reviewed in the full catalog editor.

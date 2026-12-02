@@ -147,6 +147,8 @@ class MachineCatalogService {
     String origin = machineCatalogOriginManual,
     bool scientificNamePending = false,
     bool loadPerSide = false,
+    String? primaryMuscle,
+    List<String> secondaryMuscles = const [],
   }) async {
     final popular = popularName.trim();
     final scientific = scientificName.trim();
@@ -168,6 +170,8 @@ class MachineCatalogService {
       'origem': origin,
       'nome_cientifico_pendente': scientificNamePending,
       'carga_por_lado': loadPerSide,
+      if (primaryMuscle != null) 'musculo_principal': primaryMuscle,
+      'musculos_secundarios': secondaryMuscles,
     });
     return MachineCatalogItem(
       id: ref.id,
@@ -179,6 +183,8 @@ class MachineCatalogService {
       origin: origin,
       scientificNamePending: scientificNamePending,
       loadPerSide: loadPerSide,
+      primaryMuscle: primaryMuscle,
+      secondaryMuscles: secondaryMuscles,
     );
   }
 
@@ -190,6 +196,8 @@ class MachineCatalogService {
     required String category,
     required String type,
     bool loadPerSide = false,
+    String? primaryMuscle,
+    List<String> secondaryMuscles = const [],
   }) async {
     final popular = popularName.trim();
     final scientific = scientificName.trim();
@@ -201,6 +209,8 @@ class MachineCatalogService {
       'categoria': category,
       'tipo': type,
       'carga_por_lado': loadPerSide,
+      'musculo_principal': primaryMuscle ?? FieldValue.delete(),
+      'musculos_secundarios': secondaryMuscles,
       'nome_cientifico_pendente': false,
       'atualizado_em': FieldValue.serverTimestamp(),
       'atualizado_por': uid,
