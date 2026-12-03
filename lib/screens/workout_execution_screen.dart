@@ -28,6 +28,7 @@ import '../models/workout_session.dart';
 import '../services/machine_history_service.dart';
 import '../services/machine_catalog_service.dart';
 import '../services/ranking_service.dart';
+import '../services/workout_service.dart';
 
 class WorkoutExecutionScreen extends StatefulWidget {
   const WorkoutExecutionScreen({
@@ -49,6 +50,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
     with WidgetsBindingObserver {
   final MachineService _machineService = const MachineService();
   final MachineCatalogService _catalogService = MachineCatalogService();
+  final WorkoutService _workoutService = const WorkoutService();
   final Map<String, MachineProfile> _machinesById = {};
   final Map<String, List<MachineEvent>> _eventsByExerciseId = {};
   final List<StreamSubscription<List<MachineEvent>>> _eventSubscriptions = [];
@@ -1422,6 +1424,8 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
       unawaited(_recordRanking(user, exercisesForSession, finishedAt));
       if (!mounted) return;
       _phase = WorkoutExecutionPhase.completed;
+      await _offerToKeepAddedExercises(user.uid, exercisesForSession);
+      if (!mounted) return;
       _showSnackBar('Treino salvo no histórico!');
       Navigator.of(context).pop();
     } catch (_) {
@@ -1434,6 +1438,46 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
       _showSnackBar('Erro ao salvar treino. Tente novamente.');
     } finally {
       if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  /// After a saved workout: if exercises were added that the stored workout
+  /// does not list, asks whether to add them to it. Never fails the save.
+  Future<void> _offerToKeepAddedExercises(
+    String uid,
+    List<ExerciseExecution> exercises,
+  ) async {
+    final workoutId = widget.workout.id;
+    if (workoutId == null || workoutId.trim().isEmpty) return;
+    try {
+      final stored = await _workoutService.getWorkoutById(uid, workoutId);
+      if (stored == null || !mounted) return;
+      final added = machinesAddedInSession(stored.machineIds, [
+        for (final execution in exercises)
+          if (!execution.isWarmup &&
+              execution.status != ExerciseExecutionStatus.skipped)
+            execution.exerciseId ?? '',
+      ]);
+      if (added.isEmpty) return;
+      final keep = await askToKeepAddedExercises(
+        context,
+        workoutName: stored.name,
+        exerciseNames: [
+          for (final id in added) _machinesById[id]?.exerciseName ?? id,
+        ],
+      );
+      if (!keep) return;
+      await _workoutService.updateWorkout(
+        Workout(
+          id: stored.id,
+          name: stored.name,
+          ownerUid: stored.ownerUid,
+          machineIds: [...stored.machineIds, ...added],
+        ),
+      );
+      if (mounted) _showSnackBar('Ficha ${stored.name} atualizada.');
+    } catch (_) {
+      if (mounted) _showSnackBar('Não foi possível atualizar a ficha.');
     }
   }
 
@@ -1765,6 +1809,48 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
   }
+}
+
+/// Asks whether exercises added during a workout go into its workout plan.
+/// True = save them in the workout; false = keep the original.
+Future<bool> askToKeepAddedExercises(
+  BuildContext context, {
+  required String workoutName,
+  required List<String> exerciseNames,
+}) async {
+  final keep = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Salvar na ficha?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(exerciseNames.length == 1
+              ? 'Você adicionou este exercício ao treino:'
+              : 'Você adicionou estes exercícios ao treino:'),
+          const SizedBox(height: 8),
+          for (final name in exerciseNames) Text('• $name'),
+          const SizedBox(height: 12),
+          Text('Incluir na ficha $workoutName para os próximos treinos?'),
+        ],
+      ),
+      actions: [
+        TextButton(
+          key: const ValueKey('keep-original-workout'),
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('Manter original'),
+        ),
+        FilledButton(
+          key: const ValueKey('save-added-to-workout'),
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: const Text('Salvar na ficha'),
+        ),
+      ],
+    ),
+  );
+  return keep ?? false;
 }
 
 class _AddExerciseChoice {

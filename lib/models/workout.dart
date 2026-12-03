@@ -18,6 +18,19 @@ List<String> normalizeMachineIds(Iterable<String> ids) {
   return normalized;
 }
 
+/// Machines done in a session that the workout does not list yet, in the
+/// session's order (e.g. exercises added during the workout).
+List<String> machinesAddedInSession(
+  Iterable<String> workoutMachineIds,
+  Iterable<String> sessionMachineIds,
+) {
+  final known = normalizeMachineIds(workoutMachineIds).toSet();
+  return [
+    for (final id in normalizeMachineIds(sessionMachineIds))
+      if (!known.contains(id)) id,
+  ];
+}
+
 void validateWorkoutFields({
   required String name,
   required String ownerUid,
