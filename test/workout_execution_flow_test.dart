@@ -269,6 +269,22 @@ void main() {
     });
   });
 
+  test('concluded warmup is saved as completed, not pending', () {
+    final warmup = ExerciseExecution(
+      exerciseName: 'Aquecimento',
+      isWarmup: true,
+      sets: [ExerciseSet(setNumber: 1, reps: 12, weightKg: 35)],
+    );
+    expect(warmup.status, ExerciseExecutionStatus.pending);
+    final done = completedWarmup(warmup);
+    expect(done.completed, isTrue);
+    expect(done.status, ExerciseExecutionStatus.completed);
+    expect(
+      ExerciseExecution.fromMap(done.toMap()).status,
+      ExerciseExecutionStatus.completed,
+    );
+  });
+
   group('executionForForcedFinish', () {
     ExerciseExecution exec({List<ExerciseSet> sets = const []}) =>
         ExerciseExecution(

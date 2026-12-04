@@ -1098,7 +1098,6 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
       builder: (ctx) {
         return StatefulBuilder(
           builder: (dialogContext, setDialogState) {
-
             void updateReps(int delta) {
               if (!Navigator.of(dialogContext).mounted) return;
               setDialogState(() {
@@ -1183,7 +1182,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
       return;
     }
     setState(() {
-      _warmupExecution = _warmupExecution.copyWith(completed: true);
+      _warmupExecution = completedWarmup(_warmupExecution);
       // The workout continues on the machine used for the warmup.
       _activeOriginalIndex = target.originalIndex;
       _phase = WorkoutExecutionPhase.executingExercise;
@@ -2135,9 +2134,8 @@ class _WeightInputState extends State<_WeightInput> {
                   label: step.$1,
                   tooltip: step.$2,
                   expand: true,
-                  onPressed: step.$3 < 0 && !canDecrease
-                      ? null
-                      : () => _step(step.$3),
+                  onPressed:
+                      step.$3 < 0 && !canDecrease ? null : () => _step(step.$3),
                 ),
               ),
             ],

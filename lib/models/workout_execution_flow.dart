@@ -162,6 +162,12 @@ List<SessionExerciseEntry> movePendingDown(
   return updated;
 }
 
+/// Concluded warmup: status must change too, or the snapshot keeps "pending".
+ExerciseExecution completedWarmup(ExerciseExecution warmup) => warmup.copyWith(
+      completed: true,
+      status: ExerciseExecutionStatus.completed,
+    );
+
 /// How an entry is saved when the workout is finished early: done entries stay
 /// as they are, entries with work become partial and entries without work
 /// become skipped with [skipReason] (a [PerceivedEffort] skip value).
