@@ -21,8 +21,9 @@ calculados em código; o texto só interpreta.
    - envia o push "Sua análise PERIODO está disponível" para
      `users/{uid}.fcmTokens` e remove tokens inválidos.
 
-Cron não expressa "primeiro domingo"; por isso há uma única tarefa aos domingos
-às 19h e o script decide se inclui mensal e geral (dia do mês ≤ 7).
+Cron não expressa "primeiro domingo"; por isso há uma única tarefa semanal
+(segunda às 9h desde 07/12/2026; antes, domingo às 19h). O script usa o domingo
+anterior como referência e decide se inclui mensal e geral (dia do mês ≤ 7).
 
 ## Credenciais (fora do repositório)
 
@@ -80,8 +81,8 @@ A conta de teste (login por senha) foi mantida.
 
 ## Tarefa agendada
 
-- Tarefa local do app do Claude `vanguard-analise-semanal`, cron `0 19 * * 0`
-  (domingo 19h). Prompt em
+- Tarefa local do app do Claude `vanguard-analise-semanal`, cron `0 9 * * 1`
+  (segunda 9h, para pegar a semana inteira, domingo incluído). Prompt em
   `C:\Users\Jorge\.claude\scheduled-tasks\vanguard-analise-semanal\SKILL.md`.
 - Só roda com o app do Claude aberto. Se estiver fechado, roda ao abrir; por
   isso o `coletar.js` sem `--data` usa o domingo mais recente como referência.
