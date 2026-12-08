@@ -234,25 +234,38 @@ class _WatchSettings extends StatefulWidget {
 class _WatchSettingsState extends State<_WatchSettings> {
   bool _busy = false;
 
+  /// Last request didn't end in 'granted' (blocked, dismissed or no answer).
+  bool _notGranted = false;
+
   Future<void> _toggle(bool value) async {
     if (!value) {
       setState(() => watchNotifications.enabled = false);
       return;
     }
     setState(() => _busy = true);
-    final permission = watchNotifications.permission == 'granted'
-        ? 'granted'
-        : await watchNotifications.requestPermission();
+    var permission = watchNotifications.permission;
+    if (permission != 'granted') {
+      try {
+        // Installed app without Android's notification permission: the
+        // request may never answer. Don't leave the switch stuck.
+        permission = await watchNotifications
+            .requestPermission()
+            .timeout(const Duration(seconds: 20));
+      } catch (_) {
+        permission = watchNotifications.permission;
+      }
+    }
     if (!mounted) return;
     setState(() {
       _busy = false;
+      _notGranted = permission != 'granted';
       watchNotifications.enabled = permission == 'granted';
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final denied = watchNotifications.permission == 'denied';
+    final denied = _notGranted || watchNotifications.permission == 'denied';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -261,12 +274,13 @@ class _WatchSettingsState extends State<_WatchSettings> {
           contentPadding: EdgeInsets.zero,
           title: const Text('Exercício atual no relógio'),
           value: watchNotifications.active,
-          onChanged: _busy || denied ? null : _toggle,
+          onChanged: _busy ? null : _toggle,
         ),
         Text(
           denied
-              ? 'Notificações bloqueadas para o VANGUARD neste navegador. '
-                  'Libere nas permissões do site e volte aqui.'
+              ? 'Notificações não liberadas. No Android: Configurações → '
+                  'Aplicativos → VANGUARD → Notificações → permitir. '
+                  'Depois ligue a chave de novo.'
               : 'Durante o treino, uma notificação mostra a máquina atual com '
                   '"Repetir série" e "Concluir". No Galaxy Wearable, deixe as '
                   'notificações do navegador ativadas para chegar no relógio.',
