@@ -10,6 +10,7 @@ import '../app/appearance/retro/retro_terminal_adapter.dart';
 import '../app/appearance/retro/widgets/retro_panel.dart';
 import '../models/body_profile.dart';
 import '../services/body_profile_service.dart';
+import '../services/watch_notification_service.dart';
 import 'profile_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -66,6 +67,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
+        if (watchNotifications.supported) ...[
+          const SizedBox(height: 16),
+          _Section(
+            title: 'RELÓGIO',
+            retro: isRetro,
+            child: const _WatchSettings(),
+          ),
+        ],
         const SizedBox(height: 16),
         _Section(
           title: 'EFEITO CRT',
@@ -210,6 +219,60 @@ class _ModeOption extends StatelessWidget {
         title: Text(mode.label),
         controlAffinity: ListTileControlAffinity.trailing,
       ),
+    );
+  }
+}
+
+/// Opt-in for the exercise notification mirrored on the watch (this device).
+class _WatchSettings extends StatefulWidget {
+  const _WatchSettings();
+
+  @override
+  State<_WatchSettings> createState() => _WatchSettingsState();
+}
+
+class _WatchSettingsState extends State<_WatchSettings> {
+  bool _busy = false;
+
+  Future<void> _toggle(bool value) async {
+    if (!value) {
+      setState(() => watchNotifications.enabled = false);
+      return;
+    }
+    setState(() => _busy = true);
+    final permission = watchNotifications.permission == 'granted'
+        ? 'granted'
+        : await watchNotifications.requestPermission();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      watchNotifications.enabled = permission == 'granted';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final denied = watchNotifications.permission == 'denied';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SwitchListTile(
+          key: const Key('settings-watch-notification'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Exercício atual no relógio'),
+          value: watchNotifications.active,
+          onChanged: _busy || denied ? null : _toggle,
+        ),
+        Text(
+          denied
+              ? 'Notificações bloqueadas para o VANGUARD neste navegador. '
+                  'Libere nas permissões do site e volte aqui.'
+              : 'Durante o treino, uma notificação mostra a máquina atual com '
+                  '"Repetir série" e "Concluir". No Galaxy Wearable, deixe as '
+                  'notificações do navegador ativadas para chegar no relógio.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
     );
   }
 }

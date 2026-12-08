@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -25,9 +26,11 @@ import '../models/workout_execution_flow.dart';
 import '../models/cardio.dart';
 import '../models/workout_machine_resolution.dart';
 import '../models/workout_session.dart';
+import '../models/watch_companion.dart';
 import '../services/machine_history_service.dart';
 import '../services/machine_catalog_service.dart';
 import '../services/ranking_service.dart';
+import '../services/watch_notification_service.dart';
 import '../services/workout_service.dart';
 
 class WorkoutExecutionScreen extends StatefulWidget {
@@ -70,12 +73,16 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
   Timer? _autosaveDebounce;
   List<String> _missingMachineIds = const [];
 
+  /// Last state sent to the watch notification (JSON), null = none shown.
+  String? _watchStateJson;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _startAt = widget.initialSession?.startAt ?? DateTime.now();
     _warmupExecution = createWarmupExecution();
+    watchNotifications.onActionsPending = _applyWatchActions;
     if (widget.machines == null) {
       _loadMachines();
     } else {
@@ -90,6 +97,8 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
       unawaited(subscription.cancel());
     }
     unawaited(_flushAutosave());
+    watchNotifications.onActionsPending = null;
+    watchNotifications.clear(all: true);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -127,6 +136,8 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
       );
     }
     _scheduleAutosave(immediate: true);
+    // Taps made on the watch while this screen was closed or frozen.
+    unawaited(Future.microtask(_applyWatchActions));
   }
 
   void _watchMachineEvents(List<MachineProfile> machines) {
@@ -213,6 +224,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
 
   @override
   Widget build(BuildContext context) {
+    _syncWatchNotification();
     final visibleEntries = _visibleEntries();
     return PopScope(
       onPopInvokedWithResult: (didPop, result) {
@@ -1295,19 +1307,26 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
       return;
     }
 
-    if (_entryByOriginalIndex(entry.originalIndex)?.execution.completed ??
-        true) {
-      return;
-    }
+    // Current entry: the watch may have added sets while the dialog was open.
+    final current = _entryByOriginalIndex(entry.originalIndex);
+    if (current == null || current.execution.completed) return;
+    _finishExercise(
+      current,
+      current.execution.copyWith(
+        perceivedEffort: result,
+        completed: true,
+        status: ExerciseExecutionStatus.completed,
+      ),
+    );
+  }
+
+  /// Stores the finished [done] execution and goes back to choosing.
+  void _finishExercise(SessionExerciseEntry entry, ExerciseExecution done) {
     setState(() {
       _sessionEntries = replaceEntryExecution(
         _sessionEntries,
         entry.originalIndex,
-        execution.copyWith(
-          perceivedEffort: result,
-          completed: true,
-          status: ExerciseExecutionStatus.completed,
-        ),
+        done,
       );
       _activeOriginalIndex = null;
       _phase = firstPendingEntryIndex(_sessionEntries) < 0
@@ -1724,6 +1743,78 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
     final active = _activeOriginalIndex;
     if (active == null) return null;
     return _entryByOriginalIndex(active)?.machine.exerciseId;
+  }
+
+  /// Exercise being executed, if the watch can register sets for it.
+  SessionExerciseEntry? _watchTargetEntry() {
+    final active = _activeOriginalIndex;
+    if (_phase != WorkoutExecutionPhase.executingExercise || active == null) {
+      return null;
+    }
+    final entry = _entryByOriginalIndex(active);
+    if (entry == null ||
+        entry.execution.completed ||
+        entry.execution.isCardio) {
+      return null;
+    }
+    return entry;
+  }
+
+  /// Same for this workout run across reloads (start time is restored).
+  String _watchKey(SessionExerciseEntry entry) =>
+      '${widget.workout.id ?? widget.workout.name}:'
+      '${_startAt.millisecondsSinceEpoch}:${entry.originalIndex}';
+
+  /// Shows the active exercise on the watch notification, or removes it.
+  void _syncWatchNotification() {
+    if (!watchNotifications.active) return;
+    final entry = _watchTargetEntry();
+    final json = entry == null
+        ? null
+        : jsonEncode(
+            watchStateFor(
+              key: _watchKey(entry),
+              exerciseName: entry.machine.exerciseName,
+              execution: entry.execution,
+              config: resolveExerciseConfiguration(machine: entry.machine),
+            ).toJson(),
+          );
+    if (json == _watchStateJson) return;
+    _watchStateJson = json;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (json == null) {
+        watchNotifications.clear();
+      } else {
+        watchNotifications.show(json);
+      }
+    });
+  }
+
+  /// Applies "Repetir série" / "Concluir" + effort tapped on the watch.
+  Future<void> _applyWatchActions() async {
+    // Before the machines load, taps can't be matched: keep them queued.
+    if (!mounted || _sessionEntries.isEmpty) return;
+    final items = await watchNotifications.drainActions();
+    if (!mounted || items.isEmpty) return;
+    for (final item in items) {
+      final action = WatchAction.fromJson(item);
+      final entry = _watchTargetEntry();
+      if (action == null || entry == null) continue;
+      final updated = applyWatchAction(
+        action,
+        key: _watchKey(entry),
+        execution: entry.execution,
+        config: resolveExerciseConfiguration(machine: entry.machine),
+      );
+      if (updated == null) continue;
+      if (updated.completed) {
+        _finishExercise(entry, updated);
+      } else {
+        _updateEntryExecution(entry, updated);
+      }
+    }
+    // The watch already shows its own guess: resend the real state.
+    setState(() => _watchStateJson = null);
   }
 
   WorkoutSession _buildSessionSnapshot({

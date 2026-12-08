@@ -19,10 +19,8 @@
       "name": "vanguard-build-web",
       "runtimeExecutable": "python",
       "runtimeArgs": [
-        "-m",
-        "http.server",
+        "tools/serve_web.py",
         "5050",
-        "--directory",
         "build/web"
       ],
       "port": 5050
