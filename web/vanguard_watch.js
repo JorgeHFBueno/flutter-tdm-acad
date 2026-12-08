@@ -176,10 +176,23 @@
         .register(SW_URL, { scope: SW_SCOPE, updateViaCache: 'none' })
         .then(function (reg) {
           reg.update().catch(function () {});
-          return reg;
+          return whenActive(reg);
         });
     }
     return regPromise;
+  }
+
+  // Na primeira instalação o worker ainda não está ativo, e showNotification
+  // falharia ("No active registration").
+  function whenActive(reg) {
+    if (reg.active) return Promise.resolve(reg);
+    var worker = reg.installing || reg.waiting;
+    if (!worker) return Promise.resolve(reg);
+    return new Promise(function (resolve) {
+      worker.addEventListener('statechange', function () {
+        if (worker.state === 'activated' || worker.state === 'redundant') resolve(reg);
+      });
+    });
   }
 
   function current(reg) {
