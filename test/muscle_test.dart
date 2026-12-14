@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:firebased/components/body/body_part_sheet.dart';
 import 'package:firebased/components/body/body_workout_map.dart';
 import 'package:firebased/models/machine_catalog_item.dart';
 import 'package:firebased/models/muscle.dart';
@@ -147,43 +148,126 @@ void main() {
     });
   });
 
+  group('body parts', () {
+    test('every muscle belongs to exactly one part', () {
+      for (final muscle in Muscle.values) {
+        expect(
+          BodyPart.values.where((part) => part.muscles.contains(muscle)),
+          hasLength(1),
+          reason: muscle.name,
+        );
+      }
+    });
+
+    test('workouts are grouped by part, cardio and unknown last', () {
+      final groups = groupWorkoutsByBodyPart([
+        _workout('Cardio NE', ['esteira']),
+        _workout('Sem catálogo', ['sumiu']),
+        _workout('Perna A', ['extensora']),
+        _workout('Peito A', ['supino']),
+        _workout('Perna B', ['flexora']),
+        _workout('Bíceps e tríceps', ['rosca']),
+      ], _catalog);
+      expect(
+        {
+          for (final g in groups) g.part: [for (final w in g.workouts) w.name]
+        },
+        {
+          BodyPart.peito: ['Peito A'],
+          BodyPart.bracos: ['Bíceps e tríceps'],
+          BodyPart.pernas: ['Perna A', 'Perna B'],
+          BodyPart.cardio: ['Cardio NE'],
+          BodyPart.outros: ['Sem catálogo'],
+        },
+      );
+      expect(groups.last.part, BodyPart.outros);
+      expect(
+        groups.firstWhere((g) => g.part == BodyPart.pernas).muscles,
+        {Muscle.quadriceps, Muscle.posterior},
+      );
+    });
+
+    test('catalog categories map to parts', () {
+      expect(BodyPart.ofCategory('gluteos'), BodyPart.pernas);
+      expect(BodyPart.ofCategory('peito'), BodyPart.peito);
+      expect(BodyPart.ofCategory('cardio'), BodyPart.cardio);
+      expect(BodyPart.ofCategory('outros'), BodyPart.outros);
+    });
+  });
+
   group('body map', () {
-    testWidgets('one button per workout, no overlap, cardio last; tap starts',
+    BodyPartWorkouts group(BodyPart part, List<String> names,
+            [Set<Muscle> muscles = const {}]) =>
+        BodyPartWorkouts(
+            part, [for (final n in names) _workout(n, [])], muscles);
+
+    testWidgets('one button per part, no overlap, cardio last; tap opens it',
         (tester) async {
       tester.view.physicalSize = const Size(360, 700);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      Workout? started;
+      BodyPartWorkouts? opened;
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           body: BodyWorkoutMap(
-            workouts: [
-              BodyMapWorkout(_workout('Cardio', []), null),
-              BodyMapWorkout(_workout('Perna', []), Muscle.quadriceps),
-              BodyMapWorkout(_workout('Peito', []), Muscle.peito),
-              BodyMapWorkout(_workout('Costas', []), Muscle.costas),
-              BodyMapWorkout(_workout('Ombro', []), Muscle.ombros),
+            parts: [
+              group(BodyPart.cardio, ['C']),
+              group(BodyPart.pernas, ['A', 'B'],
+                  {Muscle.quadriceps, Muscle.posterior}),
+              group(BodyPart.peito, ['P'], {Muscle.peito}),
+              group(BodyPart.costas, ['K'], {Muscle.costas}),
+              group(BodyPart.ombros, ['O'], {Muscle.ombros}),
             ],
             status: const {Muscle.peito: MuscleStatus.primary},
-            onStart: (w) => started = w,
+            onOpen: (g) => opened = g,
           ),
         ),
       ));
-      double top(String name) => tester.getTopLeft(find.text(name)).dy;
-      expect(top('Ombro') < top('Peito'), isTrue);
-      expect(top('Peito') < top('Costas'), isTrue);
-      expect(top('Costas') < top('Perna'), isTrue);
-      expect(top('Perna') < top('Cardio'), isTrue);
       final rects = [
-        for (final name in ['Ombro', 'Peito', 'Costas', 'Perna', 'Cardio'])
-          tester.getRect(find.byKey(ValueKey('body-map-$name'))),
+        for (final part in [
+          BodyPart.ombros,
+          BodyPart.peito,
+          BodyPart.costas,
+          BodyPart.pernas,
+          BodyPart.cardio,
+        ])
+          tester.getRect(find.byKey(ValueKey('body-map-${part.name}'))),
       ];
       for (var i = 1; i < rects.length; i++) {
         expect(rects[i].top >= rects[i - 1].bottom, isTrue);
       }
-      await tester.tap(find.text('Costas'));
-      expect(started?.name, 'Costas');
+      await tester.tap(find.text('Pernas (2)'));
+      expect(opened?.part, BodyPart.pernas);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('sheet lists the workouts and offers a new one',
+        (tester) async {
+      final calls = <String>[];
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showBodyPartSheet(
+                context,
+                group(BodyPart.peito, ['Peito A', 'Peito B']),
+                onStart: (w) => calls.add(w.name),
+                onCreate: () => calls.add('novo'),
+              ),
+              child: const Text('abrir'),
+            ),
+          ),
+        ),
+      ));
+      for (final option in ['Peito B', 'Criar novo treino']) {
+        await tester.tap(find.text('abrir'));
+        await tester.pumpAndSettle();
+        expect(find.text('Peito A'), findsOneWidget);
+        await tester.tap(find.text(option));
+        await tester.pumpAndSettle();
+        expect(find.text('Peito A'), findsNothing);
+      }
+      expect(calls, ['Peito B', 'novo']);
     });
   });
 }

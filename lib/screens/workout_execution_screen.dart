@@ -136,7 +136,8 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
         targetExerciseName: target.exerciseName,
       );
     }
-    _scheduleAutosave(immediate: true);
+    // Nothing is saved yet: the session only exists after the first action
+    // (warmup, exercise, set), so opening a workout by mistake leaves no trace.
     // Taps made on the watch while this screen was closed or frozen.
     unawaited(Future.microtask(_applyWatchActions));
   }
@@ -1805,6 +1806,11 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
   }
 
   Future<void> _abandonWorkout() async {
+    if (_sessionRef == null && !_hasPendingAutosave) {
+      // Nothing was done or saved: there is no session to discard.
+      Navigator.of(context).pop();
+      return;
+    }
     final user = _currentUserOrNull();
     if (user == null) {
       _showSnackBar('Usuário não autenticado.');

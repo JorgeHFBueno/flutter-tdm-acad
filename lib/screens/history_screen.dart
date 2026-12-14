@@ -14,9 +14,16 @@ import 'workout_analysis_history_screen.dart';
 import 'workout_session_detail_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
-  const HistoryScreen({super.key, this.embedInScaffold = true});
+  const HistoryScreen({
+    super.key,
+    this.embedInScaffold = true,
+    this.onOpenSession,
+  });
 
   final bool embedInScaffold;
+
+  /// Opens a tapped session; by default it is pushed on the navigator.
+  final ValueChanged<WorkoutSession>? onOpenSession;
 
   @override
   State<HistoryScreen> createState() => _HistoryScreenState();
@@ -24,15 +31,25 @@ class HistoryScreen extends StatefulWidget {
 
 class _HistoryScreenState extends State<HistoryScreen> {
   final WorkoutService _workoutService = const WorkoutService();
+  final User? _user = FirebaseAuth.instance.currentUser;
+
+  // Created once: a new stream per build would blink back to the spinner.
+  late final Stream<List<Workout>> _workouts =
+      _workoutService.getWorkoutsForUser(_user!.uid);
+  late final Stream<QuerySnapshot> _sessions = FirebaseFirestore.instance
+      .collection('workout_history')
+      .where('ownerUid', isEqualTo: _user!.uid)
+      .orderBy('performedAt', descending: true)
+      .snapshots();
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = _user;
 
     final content = user == null
         ? AppStateMessage.error('Usuário não autenticado.')
         : StreamBuilder<List<Workout>>(
-            stream: _workoutService.getWorkoutsForUser(user.uid),
+            stream: _workouts,
             builder: (context, workoutsSnapshot) {
               if (workoutsSnapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
@@ -52,11 +69,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               }
 
               return StreamBuilder<QuerySnapshot>(
-                stream: FirebaseFirestore.instance
-                    .collection('workout_history')
-                    .where('ownerUid', isEqualTo: user.uid)
-                    .orderBy('performedAt', descending: true)
-                    .snapshots(),
+                stream: _sessions,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Center(child: CircularProgressIndicator());
@@ -135,6 +148,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
       margin: const EdgeInsets.symmetric(vertical: 8),
       child: InkWell(
         onTap: () {
+          if (widget.onOpenSession case final open?) {
+            open(session);
+            return;
+          }
           Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => WorkoutSessionDetailScreen(session: session),

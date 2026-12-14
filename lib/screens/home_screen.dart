@@ -6,6 +6,7 @@ import '../components/ui/app_state_message.dart';
 import '../components/ui/stat_value.dart';
 import '../components/ui/status_tag.dart';
 import '../components/body/body_half.dart';
+import '../components/body/body_part_sheet.dart';
 import '../components/body/body_workout_map.dart';
 import '../models/machine_catalog_item.dart';
 import '../models/machine_catalog_view.dart';
@@ -136,7 +137,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// This week's body map: regions done as primary (green) or secondary
-  /// (orange), and each workout with an arrow from the muscle it trains.
+  /// (orange), and a button per body part that opens its workouts.
   Widget _buildWeek(BuildContext context, String uid, List<Workout> workouts) {
     final theme = Theme.of(context);
     return StreamBuilder<List<MachineCatalogItem>>(
@@ -147,6 +148,13 @@ class _HomeScreenState extends State<HomeScreen> {
           builder: (context, sessionsSnap) {
             if (sessionsSnap.hasError) {
               debugPrint('Erro ao carregar a semana: ${sessionsSnap.error}');
+            }
+            // Without the catalog every workout would show up as "Outros".
+            if (!catalogSnap.hasData && !catalogSnap.hasError) {
+              return const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              );
             }
             final catalog = indexMachineCatalog(catalogSnap.data ?? const []);
             final status = weeklyMuscleStatus(
@@ -164,14 +172,20 @@ class _HomeScreenState extends State<HomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   BodyWorkoutMap(
-                    workouts: [
-                      for (final workout in workouts)
-                        BodyMapWorkout(
-                            workout, workoutMuscle(workout, catalog)),
-                    ],
+                    parts: groupWorkoutsByBodyPart(workouts, catalog),
                     status: status,
-                    onStart: (workout) =>
-                        startWorkoutFlow(context, uid, workout),
+                    onOpen: (group) => showBodyPartSheet(
+                      context,
+                      group,
+                      onStart: (workout) =>
+                          startWorkoutFlow(context, uid, workout),
+                      onCreate: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              WorkoutCreationScreen(firstPart: group.part),
+                        ),
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   const _WeekLegend(),

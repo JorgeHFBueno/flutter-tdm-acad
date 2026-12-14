@@ -38,6 +38,37 @@ void main() {
     expect(find.text('Remada baixa'), findsNothing);
   });
 
+  testWidgets('discarding an untouched workout just closes it', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => WorkoutExecutionScreen(
+                workout: Workout(
+                  id: 'workout-1',
+                  name: 'Treino A',
+                  ownerUid: 'user-1',
+                  machineIds: const ['supino'],
+                ),
+                machines: [_machine('supino', 'Supino reto')],
+              ),
+            ),
+          ),
+          child: const Text('abrir'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Descartar treino'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(WorkoutExecutionScreen), findsNothing);
+    expect(find.text('abrir'), findsOneWidget);
+  });
+
   testWidgets('warmup can be skipped and exercises become choosable',
       (tester) async {
     final workout = Workout(

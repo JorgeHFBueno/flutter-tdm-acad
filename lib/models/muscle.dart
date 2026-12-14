@@ -53,6 +53,39 @@ const _categoryMuscle = <String, Muscle>{
   MachineCatalogCategory.core: Muscle.core,
 };
 
+/// Body part a workout is filed under in the Início map. Muscles trained
+/// together share one part, so "Bíceps e tríceps" is found under Braços.
+enum BodyPart {
+  ombros('Ombros', {Muscle.ombros}),
+  peito('Peito', {Muscle.peito}),
+  bracos('Braços', {Muscle.biceps, Muscle.triceps, Muscle.antebraco}),
+  costas('Costas', {Muscle.costas, Muscle.trapezio}),
+  core('Abdômen', {Muscle.core}),
+  pernas('Pernas', {
+    Muscle.quadriceps,
+    Muscle.adutores,
+    Muscle.posterior,
+    Muscle.gluteos,
+    Muscle.panturrilhas,
+  }),
+  cardio('Cardio', {}),
+  outros('Outros', {});
+
+  const BodyPart(this.label, this.muscles);
+  final String label;
+  final Set<Muscle> muscles;
+
+  static BodyPart ofMuscle(Muscle muscle) =>
+      values.firstWhere((part) => part.muscles.contains(muscle));
+
+  /// Part of a catalog category ("gluteos" -> Pernas).
+  static BodyPart ofCategory(String category) {
+    final muscle = _categoryMuscle[category];
+    if (muscle != null) return ofMuscle(muscle);
+    return category == MachineCatalogCategory.cardio ? cardio : outros;
+  }
+}
+
 /// Stored value that means "this machine works no body region" (cardio,
 /// treadmill warmup).
 const noMuscleKey = 'nenhum';
@@ -70,8 +103,7 @@ MachineMuscles musclesOf(MachineCatalogItem item) {
       : Muscle.fromKey(stored) ?? _categoryMuscle[item.category];
   return MachineMuscles(primary, {
     for (final key in item.secondaryMuscles)
-      if (Muscle.fromKey(key) case final muscle? when muscle != primary)
-        muscle,
+      if (Muscle.fromKey(key) case final muscle? when muscle != primary) muscle,
   });
 }
 
@@ -91,8 +123,7 @@ Map<Muscle, MuscleStatus> weeklyMuscleStatus(
   final status = <Muscle, MuscleStatus>{};
   for (final session in sessions) {
     if (session.status != WorkoutSessionStatus.completed) continue;
-    final date =
-        session.performedAt ?? session.completedAt ?? session.endAt;
+    final date = session.performedAt ?? session.completedAt ?? session.endAt;
     if (date == null || date.isBefore(since)) continue;
     for (final exercise in session.exercises) {
       if (exercise.isWarmup ||
@@ -138,4 +169,37 @@ Muscle? workoutMuscle(
     if (best == null || counts[muscle]! > counts[best]!) best = muscle;
   }
   return best;
+}
+
+/// The workouts of one body part and the muscles they mainly train.
+class BodyPartWorkouts {
+  const BodyPartWorkouts(this.part, this.workouts, this.muscles);
+  final BodyPart part;
+  final List<Workout> workouts;
+  final Set<Muscle> muscles;
+}
+
+/// [workouts] grouped by body part, only parts that have some.
+List<BodyPartWorkouts> groupWorkoutsByBodyPart(
+  Iterable<Workout> workouts,
+  Map<String, MachineCatalogItem> catalogById,
+) {
+  final groups = <BodyPart, BodyPartWorkouts>{};
+  for (final workout in workouts) {
+    final muscle = workoutMuscle(workout, catalogById);
+    final isCardio = workout.machineIds.any(
+      (id) => catalogById[id]?.category == MachineCatalogCategory.cardio,
+    );
+    final part = muscle != null
+        ? BodyPart.ofMuscle(muscle)
+        : (isCardio ? BodyPart.cardio : BodyPart.outros);
+    final group =
+        groups.putIfAbsent(part, () => BodyPartWorkouts(part, [], {}));
+    group.workouts.add(workout);
+    if (muscle != null) group.muscles.add(muscle);
+  }
+  return [
+    for (final part in BodyPart.values)
+      if (groups[part] case final group?) group,
+  ];
 }

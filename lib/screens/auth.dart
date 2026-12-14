@@ -15,11 +15,15 @@ class AuthScreen extends StatefulWidget {
 class AuthScreenState extends State<AuthScreen> {
   final AuthService _authService = AuthService();
 
+  // Created once: a new stream per build goes back to the startup logo,
+  // throwing away the whole app state below.
+  late final Stream<User?> _authState = _authService.authStateChanges;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: StreamBuilder<User?>(
-        stream: _authService.authStateChanges,
+        stream: _authState,
         builder: (context, snapshot) {
           // While the saved login is restored, keep the startup logo
           // instead of flashing the login screen.

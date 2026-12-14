@@ -9,6 +9,7 @@ import '../models/machine_configuration.dart';
 import '../models/machine_history.dart';
 import '../models/machine_catalog_item.dart';
 import '../models/machine_catalog_view.dart';
+import '../models/muscle.dart';
 import '../models/workout.dart';
 import '../services/machine_history_service.dart';
 import '../services/machine_catalog_service.dart';
@@ -16,9 +17,16 @@ import '../services/workout_service.dart';
 import '../services/workout_machine_options_service.dart';
 
 class WorkoutCreationScreen extends StatefulWidget {
-  const WorkoutCreationScreen({super.key, this.embedInScaffold = true});
+  const WorkoutCreationScreen({
+    super.key,
+    this.embedInScaffold = true,
+    this.firstPart,
+  });
 
   final bool embedInScaffold;
+
+  /// Body part whose machines are listed first (created from the Início map).
+  final BodyPart? firstPart;
 
   @override
   State<WorkoutCreationScreen> createState() => _WorkoutCreationScreenState();
@@ -179,6 +187,10 @@ class _WorkoutCreationScreenState extends State<WorkoutCreationScreen> {
       for (final machine in _machines) machine.exerciseId: machine,
     };
 
+    final groups = groupMachinesByCategory(_machines);
+    bool isFirst(String category) =>
+        BodyPart.ofCategory(category) == widget.firstPart;
+
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -200,7 +212,10 @@ class _WorkoutCreationScreenState extends State<WorkoutCreationScreen> {
           Expanded(
             child: ListView(
               children: [
-                for (final group in groupMachinesByCategory(_machines)) ...[
+                for (final group in [
+                  ...groups.where((group) => isFirst(group.key)),
+                  ...groups.where((group) => !isFirst(group.key)),
+                ]) ...[
                   _CategoryHeader(
                     label: MachineCatalogCategory.display(group.key),
                   ),

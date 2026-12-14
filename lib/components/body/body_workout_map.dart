@@ -1,32 +1,24 @@
 import 'package:flutter/material.dart';
 
 import '../../models/muscle.dart';
-import '../../models/workout.dart';
 import 'body_half.dart';
 
-/// A workout on the map and the muscle its arrow comes from (null: no
-/// body region, e.g. cardio — listed last, without arrow).
-class BodyMapWorkout {
-  const BodyMapWorkout(this.workout, this.muscle);
-  final Workout workout;
-  final Muscle? muscle;
-}
-
 /// Front half (left) and back half (right) of the body, colored by this
-/// week's [status], with the workouts in between. Each workout has an arrow
-/// from the muscle it mainly trains; tapping it starts the workout.
+/// week's [status], with one button per body part in between. Arrows come
+/// from the muscles its workouts mainly train; parts with no body region
+/// (cardio) go last, without arrow. Tapping a button calls [onOpen].
 class BodyWorkoutMap extends StatelessWidget {
   const BodyWorkoutMap({
     super.key,
-    required this.workouts,
+    required this.parts,
     required this.status,
-    required this.onStart,
+    required this.onOpen,
     this.bodyHeight = 380,
   });
 
-  final List<BodyMapWorkout> workouts;
+  final List<BodyPartWorkouts> parts;
   final Map<Muscle, MuscleStatus> status;
-  final ValueChanged<Workout> onStart;
+  final ValueChanged<BodyPartWorkouts> onOpen;
   final double bodyHeight;
 
   static const double _buttonHeight = 40;
@@ -50,12 +42,12 @@ class BodyWorkoutMap extends StatelessWidget {
               .reduce((a, b) => a > b ? a : b);
       final arrows = [
         for (final p in placed)
-          if (p.anchor != null)
+          for (final (view, anchor) in p.anchors)
             _Arrow(
-              from: p.view == BodyView.front
-                  ? p.anchor!
-                  : Offset(width - halfWidth + p.anchor!.dx, p.anchor!.dy),
-              to: Offset(p.view == BodyView.front ? left : right,
+              from: view == BodyView.front
+                  ? anchor
+                  : Offset(width - halfWidth + anchor.dx, anchor.dy),
+              to: Offset(view == BodyView.front ? left : right,
                   p.top + _buttonHeight / 2),
             ),
       ];
@@ -98,20 +90,22 @@ class BodyWorkoutMap extends StatelessWidget {
                 top: p.top,
                 height: _buttonHeight,
                 child: OutlinedButton.icon(
-                  key: ValueKey('body-map-${p.item.workout.id}'),
-                  onPressed: () => onStart(p.item.workout),
+                  key: ValueKey('body-map-${p.group.part.name}'),
+                  onPressed: () => onOpen(p.group),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     alignment: Alignment.centerLeft,
                   ),
                   icon: Icon(
-                    p.item.muscle == null
+                    p.group.part == BodyPart.cardio
                         ? Icons.directions_run
-                        : Icons.play_arrow,
+                        : Icons.chevron_right,
                     size: 18,
                   ),
                   label: Text(
-                    p.item.workout.name,
+                    p.group.workouts.length > 1
+                        ? '${p.group.part.label} (${p.group.workouts.length})'
+                        : p.group.part.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -123,33 +117,36 @@ class BodyWorkoutMap extends StatelessWidget {
     });
   }
 
-  /// Buttons sorted by the height of their muscle, pushed down so they never
-  /// overlap; workouts without a muscle go last.
+  /// Buttons sorted by the height of their muscles, pushed down so they never
+  /// overlap; parts without a muscle go last.
   List<_Placed> _place(Size halfSize) {
     final withMuscle = <_Placed>[];
-    final without = <BodyMapWorkout>[];
-    for (final item in workouts) {
-      final muscle = item.muscle;
-      if (muscle == null) {
-        without.add(item);
+    final without = <BodyPartWorkouts>[];
+    for (final group in parts) {
+      if (group.muscles.isEmpty) {
+        without.add(group);
         continue;
       }
-      final view = muscle.arrowView;
-      final anchor = bodyAnchor(view, muscle, halfSize)!;
-      withMuscle.add(_Placed(item, view, anchor, anchor.dy));
+      final anchors = [
+        for (final muscle in group.muscles)
+          (muscle.arrowView, bodyAnchor(muscle.arrowView, muscle, halfSize)!),
+      ];
+      final height =
+          anchors.fold(0.0, (sum, a) => sum + a.$2.dy) / anchors.length;
+      withMuscle.add(_Placed(group, anchors, height));
     }
     withMuscle.sort((a, b) => a.top.compareTo(b.top));
     final placed = <_Placed>[];
     var next = 0.0;
     for (final p in withMuscle) {
       final top = (p.top - _buttonHeight / 2).clamp(next, double.infinity);
-      placed.add(_Placed(p.item, p.view, p.anchor, top));
+      placed.add(_Placed(p.group, p.anchors, top));
       next = top + _buttonHeight + _gap;
     }
-    for (final item in without) {
+    for (final group in without) {
       final top =
           next > bodyHeight - _buttonHeight ? next : bodyHeight - _buttonHeight;
-      placed.add(_Placed(item, BodyView.front, null, top));
+      placed.add(_Placed(group, const [], top));
       next = top + _buttonHeight + _gap;
     }
     return placed;
@@ -157,10 +154,9 @@ class BodyWorkoutMap extends StatelessWidget {
 }
 
 class _Placed {
-  const _Placed(this.item, this.view, this.anchor, this.top);
-  final BodyMapWorkout item;
-  final BodyView view;
-  final Offset? anchor;
+  const _Placed(this.group, this.anchors, this.top);
+  final BodyPartWorkouts group;
+  final List<(BodyView, Offset)> anchors;
   final double top;
 }
 
