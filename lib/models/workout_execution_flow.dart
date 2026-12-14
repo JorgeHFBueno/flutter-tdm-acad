@@ -190,6 +190,88 @@ ExerciseExecution executionForForcedFinish(
   );
 }
 
+/// Order in which the machines were finished: done ones by the time they were
+/// concluded, then the partial ones, then the ones left undone.
+List<SessionExerciseEntry> entriesInFinishOrder(
+  Iterable<SessionExerciseEntry> entries,
+) {
+  int compare(SessionExerciseEntry a, SessionExerciseEntry b) {
+    final stateA = classifyExerciseExecution(a.execution);
+    final stateB = classifyExerciseExecution(b.execution);
+    if (stateA != stateB) return stateA.index.compareTo(stateB.index);
+    final timeA = a.execution.completedAt?.millisecondsSinceEpoch ?? 0;
+    final timeB = b.execution.completedAt?.millisecondsSinceEpoch ?? 0;
+    if (timeA != timeB) return timeA.compareTo(timeB);
+    return a.originalIndex.compareTo(b.originalIndex);
+  }
+
+  return entries.toList()..sort(compare);
+}
+
+/// The machine alternated with [entry] in a bi-set, if any.
+SessionExerciseEntry? biSetPartner(
+  List<SessionExerciseEntry> entries,
+  SessionExerciseEntry entry,
+) {
+  final partnerId = entry.execution.biSetWith;
+  if (partnerId == null) return null;
+  for (final other in entries) {
+    if (other.machine.exerciseId == partnerId) return other;
+  }
+  return null;
+}
+
+/// Links two machines of the session as a bi-set.
+List<SessionExerciseEntry> linkBiSet(
+  List<SessionExerciseEntry> entries,
+  SessionExerciseEntry a,
+  SessionExerciseEntry b,
+) {
+  final partnerOf = {
+    a.originalIndex: b.machine.exerciseId,
+    b.originalIndex: a.machine.exerciseId,
+  };
+  return [
+    for (final entry in entries)
+      partnerOf.containsKey(entry.originalIndex)
+          ? entry.copyWith(
+              execution: entry.execution
+                  .copyWith(biSetWith: partnerOf[entry.originalIndex]),
+            )
+          : entry,
+  ];
+}
+
+/// Undoes the bi-set [entry] is part of; registered sets are kept.
+List<SessionExerciseEntry> unlinkBiSet(
+  List<SessionExerciseEntry> entries,
+  SessionExerciseEntry entry,
+) {
+  final ids = {entry.machine.exerciseId, entry.execution.biSetWith};
+  return [
+    for (final current in entries)
+      ids.contains(current.machine.exerciseId)
+          ? current.copyWith(
+              execution: current.execution.copyWith(biSetWith: null),
+            )
+          : current,
+  ];
+}
+
+/// Drops bi-sets where one of the machines ended up without any set.
+List<SessionExerciseEntry> withoutUndoneBiSets(
+  List<SessionExerciseEntry> entries,
+) {
+  var result = entries;
+  for (final entry in entries) {
+    if (entry.execution.biSetWith != null &&
+        !entry.execution.hasRegisteredWork) {
+      result = unlinkBiSet(result, entry);
+    }
+  }
+  return result;
+}
+
 int firstPendingEntryIndex(List<SessionExerciseEntry> entries) {
   return entries.indexWhere((entry) => !entry.execution.completed);
 }

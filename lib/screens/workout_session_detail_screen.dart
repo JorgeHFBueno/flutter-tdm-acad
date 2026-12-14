@@ -89,7 +89,17 @@ class _WorkoutSessionDetailScreenState
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
-              ...session.exercises.map(_buildExerciseCard),
+              for (final (index, exercise) in session.exercises.indexed)
+                _buildExerciseCard(
+                  exercise,
+                  // The saved order is the finish order from completedAt on.
+                  finishPosition: exercise.completedAt == null
+                      ? null
+                      : session.exercises
+                          .take(index + 1)
+                          .where((e) => !e.isWarmup)
+                          .length,
+                ),
             ],
           ),
         ),
@@ -97,7 +107,19 @@ class _WorkoutSessionDetailScreenState
     );
   }
 
-  Widget _buildExerciseCard(ExerciseExecution exercise) {
+  String? _biSetPartnerName(ExerciseExecution exercise) {
+    for (final other in widget.session.exercises) {
+      if (!other.isWarmup && other.exerciseId == exercise.biSetWith) {
+        return other.exerciseName;
+      }
+    }
+    return null;
+  }
+
+  Widget _buildExerciseCard(
+    ExerciseExecution exercise, {
+    int? finishPosition,
+  }) {
     final title = exercise.isWarmup ? 'Aquecimento' : exercise.exerciseName;
     final skipped = PerceivedEffort.isSkipped(exercise.perceivedEffort);
 
@@ -126,6 +148,14 @@ class _WorkoutSessionDetailScreenState
               ],
             ),
             const SizedBox(height: 6),
+            if (finishPosition != null)
+              Text(
+                '$finishPositionª a terminar · '
+                '${DateFormat('HH:mm').format(exercise.completedAt!)}',
+              ),
+            if (exercise.biSetWith != null)
+              Text(
+                  'Bi-set com ${_biSetPartnerName(exercise) ?? 'outra máquina'}'),
             if (exercise.isWarmup &&
                 exercise.status == ExerciseExecutionStatus.skipped)
               const Text('Aquecimento não realizado')

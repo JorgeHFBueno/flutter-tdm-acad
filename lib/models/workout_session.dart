@@ -217,6 +217,12 @@ class ExerciseExecution {
   final String? observationSnapshot;
   final String status;
 
+  /// When the exercise was finished; the saved session follows this order.
+  final DateTime? completedAt;
+
+  /// exerciseId of the machine alternated with this one (bi-set), if any.
+  final String? biSetWith;
+
   ExerciseExecution({
     this.exerciseId,
     required this.exerciseName,
@@ -234,6 +240,8 @@ class ExerciseExecution {
     this.configuredRepetitions,
     this.configuredWeightKg,
     this.observationSnapshot,
+    this.completedAt,
+    this.biSetWith,
     String? status,
   }) : status = ExerciseExecutionStatus.normalize(
           status,
@@ -258,6 +266,8 @@ class ExerciseExecution {
     Object? configuredWeightKg = _notProvided,
     Object? observationSnapshot = _notProvided,
     String? status,
+    DateTime? completedAt,
+    Object? biSetWith = _notProvided,
   }) {
     return ExerciseExecution(
       exerciseId: exerciseId ?? this.exerciseId,
@@ -287,6 +297,9 @@ class ExerciseExecution {
           ? this.observationSnapshot
           : observationSnapshot as String?,
       status: status ?? this.status,
+      completedAt: completedAt ?? this.completedAt,
+      biSetWith:
+          biSetWith == _notProvided ? this.biSetWith : biSetWith as String?,
     );
   }
 
@@ -311,6 +324,9 @@ class ExerciseExecution {
         if (observationSnapshot != null)
           'observationSnapshot': observationSnapshot,
         'status': status,
+        if (completedAt != null)
+          'completedAt': Timestamp.fromDate(completedAt!),
+        if (biSetWith != null) 'biSetWith': biSetWith,
       };
 
   factory ExerciseExecution.fromMap(Map<String, dynamic> map) {
@@ -352,6 +368,8 @@ class ExerciseExecution {
           _readOptionalPositiveDouble(map['configuredWeightKg']),
       observationSnapshot: _readOptionalString(map['observationSnapshot']),
       status: _readOptionalString(map['status']),
+      completedAt: (map['completedAt'] as Timestamp?)?.toDate(),
+      biSetWith: _readOptionalString(map['biSetWith']),
     );
   }
 
@@ -573,6 +591,30 @@ bool isExerciseGoalReached(ExerciseExecution execution) {
 }
 
 const Object _notProvided = Object();
+
+/// One past execution of a machine and the session it belongs to.
+typedef MachineExecution = ({
+  WorkoutSession session,
+  ExerciseExecution execution
+});
+
+/// Executions of [exerciseId] with registered sets in finished sessions, in
+/// the order of [sessions].
+List<MachineExecution> machineExecutionsIn(
+  Iterable<WorkoutSession> sessions,
+  String exerciseId,
+) {
+  return [
+    for (final session in sessions)
+      if (session.status != WorkoutSessionStatus.inProgress &&
+          session.status != WorkoutSessionStatus.abandoned)
+        for (final execution in session.exercises)
+          if (!execution.isWarmup &&
+              execution.exerciseId == exerciseId &&
+              execution.hasRegisteredWork)
+            (session: session, execution: execution),
+  ];
+}
 
 /// Machines done (completed or partial) in sessions of a workout after [since]
 /// that are not in the workout yet, oldest session first. These are machines

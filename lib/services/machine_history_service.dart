@@ -1,6 +1,7 @@
 // ignore: depend_on_referenced_packages
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../models/machine_configuration.dart';
 import '../models/machine_event.dart';
 import '../models/machine_history.dart';
 import '../models/workout_session.dart';
@@ -651,6 +652,32 @@ class MachineService {
             .toList());
   }
 
+  /// Last [count] executions of a machine, newest first. Reads the sessions in
+  /// pages (same index as [watchSessionsSince]) until enough are found.
+  Future<List<MachineExecution>> lastExecutions({
+    required String ownerUid,
+    required String exerciseId,
+    int count = 3,
+  }) async {
+    const pageSize = 30;
+    final query = _firestore
+        .collection('workout_history')
+        .where('ownerUid', isEqualTo: ownerUid)
+        .orderBy('performedAt', descending: true)
+        .limit(pageSize);
+    final found = <MachineExecution>[];
+    var page = await query.get();
+    while (true) {
+      found.addAll(machineExecutionsIn(
+        page.docs.map((doc) => WorkoutSession.fromMap(doc.data(), id: doc.id)),
+        exerciseId,
+      ));
+      if (found.length >= count || page.docs.length < pageSize) break;
+      page = await query.startAfterDocument(page.docs.last).get();
+    }
+    return found.take(count).toList();
+  }
+
   Stream<WorkoutSession?> watchActiveSession(String ownerUid) {
     return _firestore
         .collection('workout_history')
@@ -789,6 +816,12 @@ class MachineService {
         final exists = snapshot?.exists ?? false;
         final fallback = fallbackMachines[completion.exerciseId];
         if (!exists && fallback == null) continue;
+        final profile = exists
+            ? MachineProfile.fromMap(snapshot!.data()!, id: snapshot.id)
+            : fallback!;
+        // New machine: its first execution becomes the base.
+        final base =
+            profile.hasBase ? null : baseFromExecution(completion.execution);
         transaction.set(
           ref,
           {
@@ -814,6 +847,11 @@ class MachineService {
               'eventTrackingBaselineCount': fallback?.completionCount ?? 0,
             if (!exists || fallback?.eventTrackingStartedAt == null)
               'eventTrackingStartedAt': now,
+            if (base != null) ...{
+              'currentSets': base.sets,
+              'currentRepetitions': base.repetitions,
+              if (base.weightKg != null) 'currentWeightKg': base.weightKg,
+            },
             'eventSchemaVersion': machineEventSchemaVersion,
             if (!exists) 'createdAt': now,
             'updatedAt': now,

@@ -1,5 +1,6 @@
 import 'machine_catalog_item.dart';
 import 'machine_history.dart';
+import 'workout_session.dart';
 
 class ResolvedExerciseConfiguration {
   final int? configuredSets;
@@ -37,9 +38,11 @@ ResolvedExerciseConfiguration resolveExerciseConfiguration({
   double safeDefaultWeightKg = 10,
   int safeDefaultRepetitions = 10,
 }) {
+  final bodyweight = isBodyweightType(machine?.catalogType);
   final rawWeight = machine?.currentWeightKg;
-  final resolvedWeight =
-      rawWeight == null || rawWeight < 0 ? safeDefaultWeightKg : rawWeight;
+  final resolvedWeight = rawWeight == null || rawWeight < 0
+      ? (bodyweight ? 0.0 : safeDefaultWeightKg)
+      : rawWeight;
   final resolvedRepetitions =
       machine?.currentRepetitions ?? safeDefaultRepetitions;
 
@@ -53,9 +56,47 @@ ResolvedExerciseConfiguration resolveExerciseConfiguration({
         machine?.currentRepetitions != null &&
         machine?.currentWeightKg != null,
     loadPerSide: machine?.catalogLoadPerSide ?? false,
-    bodyweight: isBodyweightType(machine?.catalogType),
+    bodyweight: bodyweight,
     cardio: machine?.category == MachineCatalogCategory.cardio,
   );
+}
+
+/// Sets, reps and load a machine starts with.
+typedef MachineBase = ({int sets, int repetitions, double? weightKg});
+
+/// Base taken from the first execution of a machine: the most used load (the
+/// heavier one on a tie) and the most common reps with it (the higher ones on
+/// a tie). Null when it was not concluded, or for warmup and cardio. The load
+/// is null for sets without weight (bodyweight).
+MachineBase? baseFromExecution(ExerciseExecution execution) {
+  if (execution.isWarmup ||
+      execution.isCardio ||
+      execution.status != ExerciseExecutionStatus.completed) {
+    return null;
+  }
+  final sets = execution.sets.where((set) => set.reps > 0).toList();
+  if (sets.isEmpty) return null;
+  final weightKg = _mostUsed(sets.map((set) => set.weightKg));
+  final repetitions = _mostUsed(
+    sets.where((set) => set.weightKg == weightKg).map((set) => set.reps),
+  );
+  return (
+    sets: sets.length,
+    repetitions: repetitions,
+    weightKg: weightKg > 0 ? weightKg : null,
+  );
+}
+
+/// Most frequent value; the highest one on a tie. [values] is not empty.
+T _mostUsed<T extends num>(Iterable<T> values) {
+  final counts = <T, int>{};
+  for (final value in values) {
+    counts[value] = (counts[value] ?? 0) + 1;
+  }
+  return counts.keys.reduce((a, b) {
+    if (counts[a] != counts[b]) return counts[a]! > counts[b]! ? a : b;
+    return a > b ? a : b;
+  });
 }
 
 const cardioLabel = 'cardio - minutos e km';

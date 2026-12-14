@@ -123,6 +123,12 @@ class MachineProfile {
 
   String get observationText => observation ?? '';
 
+  /// False until sets, reps or load are configured (a new machine).
+  bool get hasBase =>
+      currentSets != null ||
+      currentRepetitions != null ||
+      currentWeightKg != null;
+
   MachineProfile copyWith({
     String? exerciseName,
     String? category,

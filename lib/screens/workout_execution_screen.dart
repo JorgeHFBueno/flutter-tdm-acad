@@ -15,6 +15,7 @@ import '../app/appearance/app_semantic_colors.dart';
 
 import '../app/appearance/retro/retro_colors.dart';
 import '../app/appearance/retro/retro_metrics.dart';
+import '../components/last_executions_dialog.dart';
 import '../components/observation_dialog.dart';
 import '../models/machine_event.dart';
 import '../models/machine_configuration.dart';
@@ -307,8 +308,10 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
                   for (final entry in visibleEntries) _buildExerciseCard(entry),
               ] else if (_phase == WorkoutExecutionPhase.executingExercise) ...[
                 const SizedBox(height: 12),
-                for (final entry in visibleEntries)
+                for (final entry in visibleEntries) ...[
+                  _buildBiSetBar(entry),
                   _buildExerciseCard(entry, focusedView: true),
+                ],
               ],
             ],
             Padding(
@@ -573,8 +576,20 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
               if (skipped)
                 Text(
                     'Não realizado: ${PerceivedEffort.labelFor(execution.perceivedEffort)}'),
+              if (!focusedView && biSetPartner(_sessionEntries, entry) != null)
+                Text(
+                  'Bi-set com '
+                  '${biSetPartner(_sessionEntries, entry)!.machine.exerciseName}',
+                ),
               _buildObservationText(entry.machine.exerciseId),
-              if (focusedView && !config.cardio)
+              if (!config.cardio && !entry.machine.hasBase)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    'Máquina sem base: esta execução vira a base.',
+                  ),
+                )
+              else if (focusedView && !config.cardio)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Wrap(
@@ -681,6 +696,15 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
     ResolvedExerciseConfiguration config,
   ) {
     final execution = entry.execution;
+    final secondaryStyle = OutlinedButton.styleFrom(
+      minimumSize: const Size(56, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      textStyle: const TextStyle(
+        fontFamily: RetroTypography.fontFamily,
+        fontWeight: FontWeight.w900,
+        letterSpacing: 0,
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -697,10 +721,13 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
                       title: entry.machine.exerciseName,
                       current:
                           execution.sets.isEmpty ? null : execution.sets.first,
-                      onSave: (set) => _updateEntryExecution(
-                        entry,
-                        execution.copyWith(sets: [set]),
-                      ),
+                      onSave: (set) {
+                        _updateEntryExecution(
+                          entry,
+                          execution.copyWith(sets: [set]),
+                        );
+                        _alternateBiSet(entry);
+                      },
                     ),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(52),
@@ -724,6 +751,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
                           entry,
                           execution.copyWith(sets: updatedSets),
                         );
+                        _alternateBiSet(entry);
                       },
                     ),
             style: OutlinedButton.styleFrom(
@@ -740,16 +768,28 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
               label: const Text('OBS'),
               onPressed:
                   execution.completed ? null : () => _editObservation(entry),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(56, 48),
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                textStyle: const TextStyle(
-                  fontFamily: RetroTypography.fontFamily,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0,
-                ),
-              ),
+              style: secondaryStyle,
             ),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.history),
+              label: const Text('Histórico'),
+              onPressed: () => _showLastExecutions(entry),
+              style: secondaryStyle,
+            ),
+            if (biSetPartner(_sessionEntries, entry) == null)
+              OutlinedButton.icon(
+                icon: const Icon(Icons.swap_horiz),
+                label: const Text('Bi-set'),
+                onPressed: () => _startBiSet(entry),
+                style: secondaryStyle,
+              )
+            else
+              OutlinedButton.icon(
+                icon: const Icon(Icons.link_off),
+                label: const Text('Desfazer bi-set'),
+                onPressed: () => _undoBiSet(entry),
+                style: secondaryStyle,
+              ),
           ],
         ),
         const SizedBox(height: 16),
@@ -822,12 +862,13 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
     }
     if (_phase == WorkoutExecutionPhase.choosingNextExercise ||
         _phase == WorkoutExecutionPhase.completed) {
-      // Pending first (plan order), finished ones at the end.
+      // Pending first (plan order), then the finished ones in finish order.
       return [
         for (final entry in _sessionEntries)
           if (!entry.execution.completed) entry,
-        for (final entry in _sessionEntries)
-          if (entry.execution.completed) entry,
+        ...entriesInFinishOrder(
+          _sessionEntries.where((entry) => entry.execution.completed),
+        ),
       ];
     }
     return const [];
@@ -1320,20 +1361,127 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
     );
   }
 
-  /// Stores the finished [done] execution and goes back to choosing.
+  /// Stores the finished [done] execution and goes to the other machine of
+  /// the bi-set, if still pending, or back to choosing.
   void _finishExercise(SessionExerciseEntry entry, ExerciseExecution done) {
+    final partner = biSetPartner(_sessionEntries, entry);
     setState(() {
       _sessionEntries = replaceEntryExecution(
         _sessionEntries,
         entry.originalIndex,
-        done,
+        done.copyWith(completedAt: DateTime.now()),
       );
+      if (partner != null && !partner.execution.completed) {
+        _activeOriginalIndex = partner.originalIndex;
+        return;
+      }
       _activeOriginalIndex = null;
       _phase = firstPendingEntryIndex(_sessionEntries) < 0
           ? WorkoutExecutionPhase.completed
           : WorkoutExecutionPhase.choosingNextExercise;
     });
     _scheduleAutosave(immediate: true);
+  }
+
+  /// In a bi-set, a registered set moves on to the other machine.
+  void _alternateBiSet(SessionExerciseEntry entry) {
+    final partner = biSetPartner(_sessionEntries, entry);
+    if (partner == null || partner.execution.completed) return;
+    setState(() => _activeOriginalIndex = partner.originalIndex);
+  }
+
+  /// Picks another pending machine to alternate with [entry].
+  Future<void> _startBiSet(SessionExerciseEntry entry) async {
+    final options = [
+      for (final other in _sessionEntries)
+        if (other.originalIndex != entry.originalIndex &&
+            !other.execution.completed)
+          other,
+    ];
+    if (options.isEmpty) {
+      _showSnackBar('Adicione outra máquina ao treino para fazer bi-set.');
+      return;
+    }
+    final chosen = await showDialog<SessionExerciseEntry>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Bi-set com qual máquina?'),
+        children: [
+          for (final option in options)
+            SimpleDialogOption(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+              onPressed: () => Navigator.of(dialogContext).pop(option),
+              child: Text(option.machine.exerciseName),
+            ),
+        ],
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    setState(() => _sessionEntries = linkBiSet(_sessionEntries, entry, chosen));
+    _scheduleAutosave(immediate: true);
+  }
+
+  void _undoBiSet(SessionExerciseEntry entry) {
+    setState(() => _sessionEntries = unlinkBiSet(_sessionEntries, entry));
+    _scheduleAutosave(immediate: true);
+  }
+
+  /// The two machines of the bi-set; tapping one shows it.
+  Widget _buildBiSetBar(SessionExerciseEntry active) {
+    final partner = biSetPartner(_sessionEntries, active);
+    if (partner == null) return const SizedBox.shrink();
+    final pair = [active, partner]
+      ..sort((a, b) => a.originalIndex.compareTo(b.originalIndex));
+    return AppPanel(
+      title: 'BI-SET',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final entry in pair)
+            ListTile(
+              key: ValueKey('bi-set-${entry.machine.exerciseId}'),
+              dense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+              selected: entry.originalIndex == active.originalIndex,
+              leading: Icon(
+                entry.execution.completed
+                    ? Icons.check_circle
+                    : entry.originalIndex == active.originalIndex
+                        ? Icons.play_arrow
+                        : Icons.pause,
+              ),
+              title: Text(entry.machine.exerciseName),
+              trailing: Text(
+                entry.execution.sets.length == 1
+                    ? '1 série'
+                    : '${entry.execution.sets.length} séries',
+              ),
+              onTap: entry.execution.completed
+                  ? null
+                  : () => _startExercise(entry),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _showLastExecutions(SessionExerciseEntry entry) {
+    final user = _currentUserOrNull();
+    if (user == null) {
+      _showSnackBar('Usuário não autenticado.');
+      return;
+    }
+    final executions = _machineService.lastExecutions(
+      ownerUid: user.uid,
+      exerciseId: entry.machine.exerciseId,
+    );
+    showDialog<void>(
+      context: context,
+      builder: (_) => LastExecutionsDialog(
+        exerciseName: entry.machine.exerciseName,
+        executions: executions,
+      ),
+    );
   }
 
   void _startExercise(SessionExerciseEntry entry) {
@@ -1540,7 +1688,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
       if (chosen == null) return null;
       reasons.addAll(chosen);
     }
-    final entries = [
+    final entries = withoutUndoneBiSets([
       for (final entry in _sessionEntries)
         entry.copyWith(
           execution: executionForForcedFinish(
@@ -1548,13 +1696,13 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
             skipReason: reasons[entry.originalIndex],
           ),
         ),
-    ];
+    ]);
     setState(() {
       _sessionEntries = entries;
       _activeOriginalIndex = null;
     });
     _scheduleAutosave(immediate: true);
-    return entries;
+    return entriesInFinishOrder(entries);
   }
 
   /// Asks why each machine was left undone. Returns originalIndex -> reason,
@@ -1745,13 +1893,17 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
     return _entryByOriginalIndex(active)?.machine.exerciseId;
   }
 
-  /// Exercise being executed, if the watch can register sets for it.
-  SessionExerciseEntry? _watchTargetEntry() {
+  /// Exercise being executed, if the watch can register sets for it. A tap
+  /// may come from the other machine of the bi-set: [key] finds it.
+  SessionExerciseEntry? _watchTargetEntry({String? key}) {
     final active = _activeOriginalIndex;
     if (_phase != WorkoutExecutionPhase.executingExercise || active == null) {
       return null;
     }
-    final entry = _entryByOriginalIndex(active);
+    var entry = _entryByOriginalIndex(active);
+    if (entry != null && key != null && _watchKey(entry) != key) {
+      entry = biSetPartner(_sessionEntries, entry);
+    }
     if (entry == null ||
         entry.execution.completed ||
         entry.execution.isCardio) {
@@ -1798,8 +1950,9 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
     if (!mounted || items.isEmpty) return;
     for (final item in items) {
       final action = WatchAction.fromJson(item);
-      final entry = _watchTargetEntry();
-      if (action == null || entry == null) continue;
+      if (action == null) continue;
+      final entry = _watchTargetEntry(key: action.key);
+      if (entry == null) continue;
       final updated = applyWatchAction(
         action,
         key: _watchKey(entry),
@@ -1811,6 +1964,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
         _finishExercise(entry, updated);
       } else {
         _updateEntryExecution(entry, updated);
+        _alternateBiSet(entry);
       }
     }
     // The watch already shows its own guess: resend the real state.
