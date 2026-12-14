@@ -52,6 +52,10 @@ class Workout {
   final String name;
   final String ownerUid;
   final List<String> machineIds;
+
+  /// Whether the workout starts by asking for the warmup. Workouts saved
+  /// before this option existed have no field and keep the warmup.
+  final bool warmup;
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final int schemaVersion;
@@ -61,6 +65,7 @@ class Workout {
     required this.name,
     required this.ownerUid,
     required List<String> machineIds,
+    this.warmup = true,
     this.createdAt,
     this.updatedAt,
     this.schemaVersion = workoutSchemaVersion,
@@ -71,6 +76,7 @@ class Workout {
       'name': name,
       'ownerUid': ownerUid,
       'machineIds': machineIds,
+      'warmup': warmup,
       'schemaVersion': schemaVersion,
       'createdAt': createdAt != null
           ? Timestamp.fromDate(createdAt!)
@@ -94,6 +100,7 @@ class Workout {
       machineIds: (data['machineIds'] as List<dynamic>? ?? const [])
           .map((id) => id.toString())
           .toList(),
+      warmup: data['warmup'] != false,
       createdAt: _readDate(data['createdAt']),
       updatedAt: _readDate(data['updatedAt']),
       schemaVersion: _readInt(

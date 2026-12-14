@@ -173,3 +173,12 @@ Os prompts foram mantidos no mesmo serviço e passaram a incluir informações l
 - Em fichas com nomes duplicados, o seletor de aquecimento exibe o nome uma única vez e usa a primeira ocorrência pendente como alvo.
 - Não foi adicionado campo obrigatório de justificativa para "Não realizado por outro motivo".
 - Não há recuperação de fase em andamento após fechar a tela antes de salvar; isso preserva o comportamento de sessão local atual.
+
+## Aquecimento opcional (2026-12-14)
+
+- Cada treino tem a opção "Aquecimento" nas telas Criar e Editar (`warmup` em
+  `users/{uid}/workouts/{id}`). Treino novo nasce desmarcado.
+- Marcado: o fluxo acima. Desmarcado: o treino abre direto na lista de
+  exercícios e a sessão não grava nenhum registro de aquecimento.
+- Treinos salvos antes da opção não têm o campo e contam como marcados.
+- Ao retomar uma sessão, vale o que ela tem: sem aquecimento gravado, não pede.

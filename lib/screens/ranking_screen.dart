@@ -4,12 +4,15 @@ import 'package:intl/intl.dart';
 
 import '../components/ui/app_panel.dart';
 import '../components/ui/app_state_message.dart';
+import '../models/body_profile.dart';
 import '../models/machine_catalog_item.dart';
 import '../models/machine_catalog_view.dart';
 import '../models/machine_configuration.dart';
 import '../models/ranking.dart';
+import '../services/body_profile_service.dart';
 import '../services/machine_catalog_service.dart';
 import '../services/ranking_service.dart';
+import 'profile_screen.dart';
 
 /// Ranking with three tabs (Carga, 1RM, Relativa). Each category shows the
 /// machine most people did, one row per person.
@@ -26,9 +29,21 @@ class _RankingScreenState extends State<RankingScreen> {
   late final Stream<List<RankingEntry>> _entries = _ranking.watchEntries();
   late final Stream<List<MachineCatalogItem>> _items = _catalog.watchCatalog();
   late final Stream<Set<String>> _hidden = _ranking.watchHiddenUids();
+  final String? _uid = FirebaseAuth.instance.currentUser?.uid;
+  late final Stream<List<BodyWeightEntry>> _weights = _uid == null
+      ? const Stream.empty()
+      : BodyProfileService().watchWeights(_uid);
 
   /// Machine picked per category; shared by the three tabs.
   final Map<String, String> _chosen = {};
+
+  void _openProfile() {
+    final uid = _uid;
+    if (uid == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => ProfileScreen(uid: uid)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -62,24 +77,31 @@ class _RankingScreenState extends State<RankingScreen> {
                               child: CircularProgressIndicator());
                         }
                         final catalog = indexMachineCatalog(itemsSnap.data!);
-                        return TabBarView(
-                          children: [
-                            for (final metric in RankingMetric.values)
-                              RankingMetricView(
-                                boards: buildRankingBoards(
-                                  entries: entriesSnap.data!,
-                                  catalogById: catalog,
+                        return StreamBuilder<List<BodyWeightEntry>>(
+                          stream: _weights,
+                          builder: (context, weightsSnap) => TabBarView(
+                            children: [
+                              for (final metric in RankingMetric.values)
+                                RankingMetricView(
+                                  boards: buildRankingBoards(
+                                    entries: entriesSnap.data!,
+                                    catalogById: catalog,
+                                    metric: metric,
+                                    hiddenUids: hiddenSnap.data ?? const {},
+                                    chosen: _chosen,
+                                  ),
                                   metric: metric,
-                                  hiddenUids: hiddenSnap.data ?? const {},
-                                  chosen: _chosen,
+                                  currentUid: _uid,
+                                  // Unknown while loading: no prompt yet.
+                                  onRegisterWeight:
+                                      weightsSnap.data?.isEmpty ?? false
+                                          ? _openProfile
+                                          : null,
+                                  onChoose: (category, machineId) => setState(
+                                      () => _chosen[category] = machineId),
                                 ),
-                                metric: metric,
-                                currentUid:
-                                    FirebaseAuth.instance.currentUser?.uid,
-                                onChoose: (category, machineId) => setState(
-                                    () => _chosen[category] = machineId),
-                              ),
-                          ],
+                            ],
+                          ),
                         );
                       },
                     );
@@ -101,6 +123,7 @@ class RankingMetricView extends StatelessWidget {
     required this.metric,
     required this.onChoose,
     this.currentUid,
+    this.onRegisterWeight,
   });
 
   final List<RankingBoard> boards;
@@ -110,12 +133,17 @@ class RankingMetricView extends StatelessWidget {
   final String? currentUid;
   final void Function(String category, String machineId) onChoose;
 
+  /// Set when this person has no weighing yet, without which they never show
+  /// up in the Relativa tab.
+  final VoidCallback? onRegisterWeight;
+
   @override
   Widget build(BuildContext context) {
-    if (boards.isEmpty) {
-      return AppStateMessage.empty(metric == RankingMetric.relativa
-          ? 'Sem marcas ainda. A carga relativa precisa de uma pesagem no Perfil.'
-          : 'Sem marcas ainda. Os treinos concluídos entram aqui.');
+    final registerWeight =
+        metric == RankingMetric.relativa ? onRegisterWeight : null;
+    if (boards.isEmpty && registerWeight == null) {
+      return const AppStateMessage.empty(
+          'Sem marcas ainda. Os treinos concluídos entram aqui.');
     }
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -123,6 +151,11 @@ class RankingMetricView extends StatelessWidget {
         Text(_explanation(metric),
             style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 12),
+        if (registerWeight != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: _WeightPrompt(onRegister: registerWeight),
+          ),
         for (final board in boards)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
@@ -413,6 +446,35 @@ class _SummaryLine extends StatelessWidget {
               ?.copyWith(fontWeight: FontWeight.w800),
         ),
       ],
+    );
+  }
+}
+
+/// Tells who has no weighing why they are missing from the Relativa tab.
+class _WeightPrompt extends StatelessWidget {
+  const _WeightPrompt({required this.onRegister});
+
+  final VoidCallback onRegister;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppPanel(
+      title: 'VOCÊ AINDA NÃO APARECE AQUI',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Esta aba divide a carga pelo seu peso. Registre uma pesagem no '
+            'Perfil e entre a partir do próximo treino concluído.',
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.monitor_weight_outlined),
+            label: const Text('Registrar meu peso'),
+            onPressed: onRegister,
+          ),
+        ],
+      ),
     );
   }
 }

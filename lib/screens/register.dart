@@ -1,12 +1,25 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'auth.dart';
 import '/components/my_button.dart';
 import '/components/my_textfield.dart';
 import '/components/auth_brand_header.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../services/auth_service.dart';
+
+String? validateSignUpName(String value) {
+  final name = value.trim();
+  if (name.isEmpty) return 'Informe seu nome.';
+  return name.length > 40 ? 'Use até 40 caracteres.' : null;
+}
+
+String? validateSignUpEmail(String value) =>
+    RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value.trim())
+        ? null
+        : 'Informe um email válido.';
+
+/// Firebase refuses shorter passwords.
+String? validateSignUpPassword(String value) =>
+    value.length < 6 ? 'Use pelo menos 6 caracteres.' : null;
 
 class RegisterScreen extends StatefulWidget {
   final Function()? onTap;
@@ -19,7 +32,6 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class RegisterScreenState extends State<RegisterScreen> {
-  final FirebaseAuth _auth = FirebaseAuth.instance;
   final AuthService _authService = AuthService();
   final _formKey = GlobalKey<FormState>();
   final TextEditingController _nameController = TextEditingController();
@@ -29,6 +41,17 @@ class RegisterScreenState extends State<RegisterScreen> {
       TextEditingController();
   bool _isLoading = false;
 
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  /// The form already checked the fields. AuthScreen opens the app by itself
+  /// once the account exists, so there is nothing to navigate here.
   Future<void> _handleSignUp() async {
     if (_isLoading) {
       return;
@@ -39,37 +62,11 @@ class RegisterScreenState extends State<RegisterScreen> {
     });
 
     try {
-      // check if both password and confirm password is same
-      if (_passwordController.text == _confirmPasswordController.text) {
-        UserCredential userCredential =
-            await _auth.createUserWithEmailAndPassword(
-          email: _emailController.text.trim(),
-          password: _passwordController.text,
-        );
-        debugPrint('Usuário ${userCredential.user!.email} registrado!');
-
-        // save to users collection
-        final CollectionReference users =
-            FirebaseFirestore.instance.collection('users');
-        await users.doc(userCredential.user!.uid).set({
-          'uid': userCredential.user!.uid,
-          'displayName': _nameController.text.trim(),
-          'email': _emailController.text.trim(),
-          'photoURL':
-              'https://ui-avatars.com/api/?name=${_nameController.text}&background=E01C2F&color=fff'
-        });
-        if (!mounted) {
-          return;
-        }
-        // go to home screen
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => const AuthScreen()),
-        );
-      } else {
-        // show error password don't match
-        genericErrorMessage("As senhas não correspondem!");
-      }
+      await _authService.registerWithEmail(
+        name: _nameController.text.trim(),
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+      );
     } on FirebaseAuthException catch (e) {
       // show errors messsages
       if (e.code == 'weak-password') {
@@ -165,6 +162,8 @@ class RegisterScreenState extends State<RegisterScreen> {
           SafeArea(
             child: Form(
               key: _formKey,
+              // Checks each field when leaving it, so a fixed error goes away.
+              autovalidateMode: AutovalidateMode.onUnfocus,
               child: AutofillGroup(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
@@ -193,6 +192,7 @@ class RegisterScreenState extends State<RegisterScreen> {
                                 obscureText: false,
                                 capitalization: true,
                                 autofillHints: const [AutofillHints.name],
+                                validator: validateSignUpName,
                               ),
                               const SizedBox(height: 15),
                               MyTextField(
@@ -203,6 +203,7 @@ class RegisterScreenState extends State<RegisterScreen> {
                                 capitalization: false,
                                 keyboardType: TextInputType.emailAddress,
                                 autofillHints: const [AutofillHints.email],
+                                validator: validateSignUpEmail,
                               ),
                               const SizedBox(height: 15),
                               MyTextField(
@@ -214,6 +215,7 @@ class RegisterScreenState extends State<RegisterScreen> {
                                 autofillHints: const [
                                   AutofillHints.newPassword,
                                 ],
+                                validator: validateSignUpPassword,
                               ),
                               const SizedBox(height: 15),
                               MyTextField(
@@ -225,6 +227,10 @@ class RegisterScreenState extends State<RegisterScreen> {
                                 autofillHints: const [
                                   AutofillHints.newPassword,
                                 ],
+                                validator: (value) =>
+                                    value == _passwordController.text
+                                        ? null
+                                        : 'As senhas não correspondem.',
                               ),
                               const SizedBox(height: 15),
                               MyButton(

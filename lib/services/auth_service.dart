@@ -1,5 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
@@ -39,6 +39,35 @@ class AuthService {
       email: email,
       password: password,
     );
+  }
+
+  /// Creates the account and saves [name] where the app reads it: the login
+  /// account (greeting, ranking) and users/{uid} (Perfil). The person is
+  /// already signed in when those writes run, so a failure there does not
+  /// undo the sign-up: the name can be set again in Perfil.
+  Future<void> registerWithEmail({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    final credential = await _auth.createUserWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
+    try {
+      await credential.user?.updateDisplayName(name);
+    } catch (error) {
+      debugPrint('Nome não gravado na conta: $error');
+    }
+    try {
+      await _userProfileService.upsertUserProfile(
+        credential.user,
+        provider: 'password',
+        displayName: name,
+      );
+    } catch (error) {
+      debugPrint('Perfil não gravado: $error');
+    }
   }
 
   Future<void> signOut() async {

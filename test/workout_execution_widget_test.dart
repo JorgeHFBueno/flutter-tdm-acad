@@ -38,6 +38,55 @@ void main() {
     expect(find.text('Remada baixa'), findsNothing);
   });
 
+  testWidgets('workout without warmup opens on the list, also when resumed',
+      (tester) async {
+    Workout workout({bool warmup = true}) => Workout(
+          id: 'workout-1',
+          name: 'Treino A',
+          ownerUid: 'user-1',
+          machineIds: const ['supino', 'remada'],
+          warmup: warmup,
+        );
+    final machines = [
+      _machine('supino', 'Supino reto'),
+      _machine('remada', 'Remada baixa'),
+    ];
+    await tester.pumpWidget(
+      _executionApp(workout: workout(warmup: false), machines: machines),
+    );
+    expect(find.text('Aquecimento'), findsNothing);
+    expect(find.text('Escolha o próximo exercício'), findsOneWidget);
+    expect(find.text('Supino reto'), findsOneWidget);
+
+    // The session has no warmup: resuming it must not ask for one, even if
+    // the rebuilt workout does not carry the option.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      _executionApp(
+        workout: workout(),
+        machines: machines,
+        initialSession: WorkoutSession(
+          workoutId: 'workout-1',
+          workoutName: 'Treino A',
+          ownerUid: 'user-1',
+          status: WorkoutSessionStatus.inProgress,
+          executionPhase: 'choosingNextExercise',
+          exercises: [
+            for (final id in ['supino', 'remada'])
+              ExerciseExecution(
+                exerciseId: id,
+                exerciseName: id,
+                sets: const [],
+              ),
+          ],
+        ),
+      ),
+    );
+    expect(find.text('Aquecimento'), findsNothing);
+    expect(find.text('PROGRESSO DO TREINO'), findsOneWidget);
+    expect(find.text('Remada baixa'), findsOneWidget);
+  });
+
   testWidgets('discarding an untouched workout just closes it', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Builder(

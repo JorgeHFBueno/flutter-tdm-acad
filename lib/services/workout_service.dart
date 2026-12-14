@@ -26,6 +26,7 @@ class WorkoutService {
       'name': workout.name.trim(),
       'ownerUid': workout.ownerUid,
       'machineIds': normalizeMachineIds(workout.machineIds),
+      'warmup': workout.warmup,
       'schemaVersion': workoutSchemaVersion,
       'createdAt': now,
       'updatedAt': now,
@@ -53,6 +54,7 @@ class WorkoutService {
       'name': workout.name.trim(),
       'ownerUid': workout.ownerUid,
       'machineIds': normalizeMachineIds(workout.machineIds),
+      'warmup': workout.warmup,
       'schemaVersion': workoutSchemaVersion,
       'updatedAt': FieldValue.serverTimestamp(),
     });

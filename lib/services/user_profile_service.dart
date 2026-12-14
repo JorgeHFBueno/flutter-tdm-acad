@@ -10,6 +10,7 @@ class UserProfileService {
   Future<void> upsertUserProfile(
     User? user, {
     required String provider,
+    String? displayName,
   }) async {
     if (user == null) {
       return;
@@ -18,7 +19,7 @@ class UserProfileService {
     await _firestore.collection('users').doc(user.uid).set(
       {
         'uid': user.uid,
-        'displayName': user.displayName,
+        'displayName': displayName ?? user.displayName,
         'email': user.email,
         'photoURL': user.photoURL,
         'provider': provider,

@@ -9,6 +9,9 @@ class MyTextField extends StatefulWidget {
   final TextInputType? keyboardType;
   final Iterable<String>? autofillHints;
 
+  /// Extra check for a filled field; returns the error to show.
+  final String? Function(String value)? validator;
+
   const MyTextField({
     super.key,
     required this.controller,
@@ -18,6 +21,7 @@ class MyTextField extends StatefulWidget {
     required this.capitalization,
     this.keyboardType,
     this.autofillHints,
+    this.validator,
   });
 
   @override
@@ -37,9 +41,9 @@ class MyTextFieldState extends State<MyTextField> {
         autofillHints: widget.autofillHints,
         validator: (value) {
           if (value == null || value.isEmpty) {
-            return 'Preenchimento obrigatorio!';
+            return 'Preenchimento obrigatório!';
           }
-          return null;
+          return widget.validator?.call(value);
         },
         onFieldSubmitted: (value) {
           setState(() {

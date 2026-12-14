@@ -342,14 +342,15 @@ bool completionAllowsCurrentSets(ExerciseExecution execution) {
   return execution.sets.isNotEmpty;
 }
 
+/// [warmup] is null for a workout without warmup: nothing is recorded.
 List<ExerciseExecution> buildSessionExerciseOrder({
-  required ExerciseExecution warmup,
+  required ExerciseExecution? warmup,
   List<SessionExerciseEntry> completed = const [],
   List<SessionExerciseEntry> pending = const [],
   List<SessionExerciseEntry>? entries,
 }) {
   return [
-    warmup,
+    if (warmup != null) warmup,
     ...(entries ?? [...completed, ...pending]).map((entry) => entry.execution),
   ];
 }

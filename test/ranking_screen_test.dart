@@ -62,13 +62,33 @@ void main() {
     expect(picked, 'peito/voador');
   });
 
-  testWidgets('empty relative tab explains the weighing', (tester) async {
-    await tester.pumpWidget(app(RankingMetricView(
-      boards: const [],
-      metric: RankingMetric.relativa,
-      onChoose: (_, __) {},
-    )));
-    expect(find.textContaining('pesagem no Perfil'), findsOneWidget);
+  testWidgets('relative tab asks for the weight only of who has none',
+      (tester) async {
+    var opened = 0;
+    Widget view(List<RankingBoard> boards, RankingMetric metric,
+            {bool noWeight = true}) =>
+        app(RankingMetricView(
+          boards: boards,
+          metric: metric,
+          onChoose: (_, __) {},
+          onRegisterWeight: noWeight ? () => opened++ : null,
+        ));
+
+    for (final boards in [
+      <RankingBoard>[],
+      [board()],
+    ]) {
+      await tester.pumpWidget(view(boards, RankingMetric.relativa));
+      await tester.tap(find.text('Registrar meu peso'));
+    }
+    expect(opened, 2);
+    expect(find.text('Ana'), findsOneWidget);
+
+    await tester.pumpWidget(view([board()], RankingMetric.carga));
+    expect(find.text('Registrar meu peso'), findsNothing);
+    await tester
+        .pumpWidget(view([board()], RankingMetric.relativa, noWeight: false));
+    expect(find.text('Registrar meu peso'), findsNothing);
   });
 
   test('relative values read as multiples of body weight', () {

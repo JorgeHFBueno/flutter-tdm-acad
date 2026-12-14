@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../components/ui/app_state_message.dart';
+import '../components/warmup_option.dart';
 
 import '../app/appearance/app_semantic_colors.dart';
 
@@ -39,6 +40,7 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
   StreamSubscription<WorkoutMachineOptions>? _machinesSub;
   bool _isLoading = true;
   bool _isSaving = false;
+  late bool _warmup = widget.workout.warmup;
 
   @override
   void initState() {
@@ -139,6 +141,7 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
           name: _nameController.text.trim(),
           ownerUid: widget.workout.ownerUid,
           machineIds: _selectedMachineIds,
+          warmup: _warmup,
           createdAt: widget.workout.createdAt,
           updatedAt: widget.workout.updatedAt,
         ),
@@ -216,6 +219,10 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
               labelText: 'Nome do treino',
               border: OutlineInputBorder(),
             ),
+          ),
+          WarmupOption(
+            value: _warmup,
+            onChanged: (value) => setState(() => _warmup = value),
           ),
           const SizedBox(height: 8),
           Text(

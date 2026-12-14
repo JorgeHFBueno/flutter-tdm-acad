@@ -74,7 +74,7 @@ class _HomeScreenState extends State<HomeScreen> {
             final current = snapshot.data ?? user;
             final name = current.displayName?.trim();
             return Text(
-              'Bem-vindo, ${name == null || name.isEmpty ? current.email ?? 'usuário' : name}',
+              name == null || name.isEmpty ? 'Bem-vindo!' : 'Bem-vindo, $name',
               style: theme.textTheme.headlineSmall,
             );
           },
@@ -213,17 +213,9 @@ class _HomeScreenState extends State<HomeScreen> {
   static String _two(int value) => value.toString().padLeft(2, '0');
 
   Widget _buildEmptyState(BuildContext context) {
-    return AppStateMessage.empty(
-      'Você ainda não possui treinos cadastrados.',
-      action: ElevatedButton(
-        onPressed: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => const WorkoutCreationScreen(),
-            ),
-          );
-        },
-        child: const Text('Criar treino agora'),
+    return FirstStepsPanel(
+      onCreate: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const WorkoutCreationScreen()),
       ),
     );
   }
@@ -304,6 +296,62 @@ class _WeekLegend extends StatelessWidget {
         item(colors.secondary, 'Secundário'),
         item(null, 'Não feito'),
       ],
+    );
+  }
+}
+
+/// First access: how the app works, in three steps, and the first action.
+class FirstStepsPanel extends StatelessWidget {
+  const FirstStepsPanel({super.key, required this.onCreate});
+
+  final VoidCallback onCreate;
+
+  static const _steps = [
+    ('Monte um treino', 'Escolha as máquinas que você usa.'),
+    ('Treine e registre', 'Marque a carga e as repetições de cada série.'),
+    ('Conclua', 'O treino vai para o seu histórico e para o ranking.'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AppPanel(
+      title: 'COMO FUNCIONA',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, step) in _steps.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 32,
+                    child: Text(
+                      '${index + 1}',
+                      style: theme.textTheme.headlineSmall,
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(step.$1, style: theme.textTheme.titleSmall),
+                        Text(step.$2, style: theme.textTheme.bodySmall),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ElevatedButton.icon(
+            icon: const Icon(Icons.add),
+            label: const Text('Criar meu primeiro treino'),
+            onPressed: onCreate,
+          ),
+        ],
+      ),
     );
   }
 }

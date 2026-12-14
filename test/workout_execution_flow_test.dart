@@ -185,6 +185,15 @@ void main() {
       ]);
     });
 
+    test('a workout without warmup records only its exercises', () {
+      final order = buildSessionExerciseOrder(
+        warmup: null,
+        entries: createPendingEntriesFromMachines(machines),
+      );
+      expect(order, hasLength(machines.length));
+      expect(order.any((execution) => execution.isWarmup), isFalse);
+    });
+
     test('finds first pending entry and classifies incomplete executions', () {
       final entries = createPendingEntriesFromMachines(machines);
       final updated = replaceEntryExecution(

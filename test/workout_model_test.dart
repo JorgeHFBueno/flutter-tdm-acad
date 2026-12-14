@@ -44,6 +44,17 @@ void main() {
       expect(workout.updatedAt, isNull);
     });
 
+    test('warmup is kept for workouts saved before the option', () {
+      const saved = {'name': 'A', 'ownerUid': 'u', 'machineIds': ['supino']};
+      expect(Workout.fromMap(saved).warmup, isTrue);
+      expect(Workout.fromMap({...saved, 'warmup': false}).warmup, isFalse);
+      expect(
+        Workout(name: 'A', ownerUid: 'u', machineIds: const [], warmup: false)
+            .toMap()['warmup'],
+        isFalse,
+      );
+    });
+
     test('filters legacy synthetic warmup id from active workout refs', () {
       final workout = Workout.fromMap(
         {

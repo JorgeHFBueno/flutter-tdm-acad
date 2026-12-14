@@ -60,6 +60,9 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
   final List<StreamSubscription<List<MachineEvent>>> _eventSubscriptions = [];
   late DateTime _startAt;
   late ExerciseExecution _warmupExecution;
+
+  /// Off: the workout opens on the exercise list and records no warmup.
+  late final bool _hasWarmup;
   List<SessionExerciseEntry> _sessionEntries = const [];
   int? _activeOriginalIndex;
   dynamic _sessionRef;
@@ -82,7 +85,12 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _startAt = widget.initialSession?.startAt ?? DateTime.now();
-    _warmupExecution = createWarmupExecution();
+    final resumed = widget.initialSession?.exercises ?? const [];
+    _hasWarmup = resumed.isEmpty
+        ? widget.workout.warmup
+        : resumed.any((execution) => execution.isWarmup);
+    _warmupExecution = createWarmupExecution(completed: !_hasWarmup);
+    if (!_hasWarmup) _phase = WorkoutExecutionPhase.choosingNextExercise;
     watchNotifications.onActionsPending = _applyWatchActions;
     if (widget.machines == null) {
       _loadMachines();
@@ -177,7 +185,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
     }
     final restoredWarmup = session.exercises.firstWhere(
       (execution) => execution.isWarmup,
-      orElse: () => createWarmupExecution(),
+      orElse: () => createWarmupExecution(completed: !_hasWarmup),
     );
     _warmupExecution = restoredWarmup;
     final executionsById = {
@@ -1532,7 +1540,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
       _phase = WorkoutExecutionPhase.finishingWorkout;
     });
     final exercisesForSession = buildSessionExerciseOrder(
-      warmup: _warmupExecution,
+      warmup: _hasWarmup ? _warmupExecution : null,
       entries: entriesForSave,
     );
     _autosaveDebounce?.cancel();
@@ -1640,6 +1648,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
           name: stored.name,
           ownerUid: stored.ownerUid,
           machineIds: [...stored.machineIds, ...added],
+          warmup: stored.warmup,
         ),
       );
       if (mounted) _showSnackBar('Ficha ${stored.name} atualizada.');
@@ -1994,7 +2003,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen>
       performedAt: performedAt,
       completedAt: completedAt,
       exercises: buildSessionExerciseOrder(
-        warmup: _warmupExecution,
+        warmup: _hasWarmup ? _warmupExecution : null,
         entries: _sessionEntries,
       ),
       status: status,
