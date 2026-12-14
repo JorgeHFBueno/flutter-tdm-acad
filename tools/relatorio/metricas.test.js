@@ -72,6 +72,52 @@ test('period metrics: totals, comparison, records, new exercises, warmup', () =>
   assert.equal(r.aumentosRegistrados[0].para, 45);
 });
 
+test('finish order compares each machine with its previous time', () => {
+  const at = (iso) => ({ completedAt: new Date(iso) });
+  const sessions = [
+    session('2026-11-03T20:00', [ex('supino', [[10, 40], [10, 40]])]), // before finish times
+    session('2026-11-06T20:00', [
+      ex('voador', [[10, 20]], at('2026-11-06T19:10')),
+      ex('supino', [[10, 40], [10, 40]], at('2026-11-06T19:30')),
+    ]),
+    session('2026-11-10T20:00', [
+      warmup('done'),
+      // Saved out of order on purpose: the time decides.
+      ex('voador', [[6, 20]], { ...at('2026-11-10T19:40'), perceivedEffort: 'fadiga' }),
+      ex('supino', [[10, 40], [10, 40]], { ...at('2026-11-10T19:10'), biSetWith: 'remada' }),
+      ex('remada', [[12, 30]], { ...at('2026-11-10T19:20'), biSetWith: 'supino' }),
+      ex('crucifixo', [[5, 10]], { status: 'partial', perceivedEffort: null }),
+    ]),
+  ];
+  const r = m.computePeriodMetrics({
+    sessions,
+    range: m.weekRange(new Date(2026, 10, 15, 19)),
+  });
+  const ordem = r.treinos[0].ordemDeTermino;
+  assert.deepEqual(ordem.map((e) => [e.posicao, e.nome]), [[1, 'supino'], [2, 'remada'], [3, 'voador']]);
+  assert.equal(ordem[0].biSetCom, 'remada');
+  assert.equal(ordem[0].vezAnterior.posicao, 2);
+  assert.equal(ordem[0].variacaoVolumePercentual, 0);
+  assert.equal(ordem[1].vezAnterior, null);
+  assert.deepEqual(ordem[2], {
+    posicao: 3,
+    nome: 'voador',
+    categoria: 'peito',
+    series: '6x20',
+    repeticoes: 6,
+    volumeKg: 120,
+    percepcao: 'high_fatigue',
+    vezAnterior: {
+      data: '2026-11-06', posicao: 1, series: '10x20', repeticoes: 10, volumeKg: 200, percepcao: 'adequate',
+    },
+    variacaoRepeticoesPercentual: -40,
+    variacaoVolumePercentual: -40,
+  });
+
+  const old = m.computePeriodMetrics({ sessions, range: { start: new Date(2026, 10, 2), end: new Date(2026, 10, 5) } });
+  assert.equal(old.treinos[0].ordemDeTermino, null);
+});
+
 test('overall metrics: frequency, months and long-term progression', () => {
   const sessions = [
     session('2026-10-01T10:00', [ex('supino', [[10, 30]])]),

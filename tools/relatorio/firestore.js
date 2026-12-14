@@ -107,6 +107,8 @@ function mapSession(doc, perSide) {
       isWarmup: e.isWarmup === true || isWarmupName(fixText(e.exerciseName)),
       status: e.status || (e.completed ? 'completed' : 'pending'),
       perceivedEffort: e.perceivedEffort || null,
+      completedAt: toDate(e.completedAt),
+      biSetWith: e.biSetWith || null,
       cargaPorLado,
       pesoCorporal: e.type === 'peso_corporal' || isBodyweight(perSide, target, targetName || ''),
       cardio: e.category === 'cardio',

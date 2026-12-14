@@ -44,6 +44,10 @@ anterior como referência e decide se inclui mensal e geral (dia do mês ≤ 7).
 - Aumento registrado = evento de aumento não anulado **com valor anterior**.
   O cadastro inicial (valor anterior nulo) não conta como progresso.
 - Nomes com acento quebrado são corrigidos na leitura.
+- `treinos[].ordemDeTermino` lista as máquinas na ordem em que foram concluídas
+  (`completedAt` de cada exercício), com bi-set, percepção e a comparação com a
+  vez anterior da mesma máquina. É `null` nos treinos anteriores a 14/12/2026,
+  que não têm a hora de término. Parciais e cardio ficam de fora.
 
 ## App
 

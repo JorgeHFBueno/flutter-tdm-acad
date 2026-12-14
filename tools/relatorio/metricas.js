@@ -278,6 +278,70 @@ function periodTotals(sessions) {
   };
 }
 
+/** Machines of a session in the order they were finished (cardio left out). */
+function finishedInOrder(session) {
+  return (session.exercises || [])
+    .filter((e) => !e.isWarmup && !e.cardio && e.completedAt && workSets(e).length)
+    .sort((a, b) => a.completedAt - b.completedAt);
+}
+
+/**
+ * Finish order of one session, each machine next to its previous time, to tell
+ * fatigue from what came before in the workout. Null for sessions saved before
+ * the app recorded finish times. [history] is sorted by date.
+ */
+function finishOrder(session, history) {
+  const ordered = finishedInOrder(session);
+  if (!ordered.length) return null;
+  const summary = (e) => {
+    const sets = workSets(e);
+    return {
+      series: sets.map((s) => `${s.reps}x${s.weightKg}`).join(', '),
+      repeticoes: sets.reduce((sum, s) => sum + s.reps, 0),
+      volumeKg: round(sets.reduce((sum, s) => sum + s.reps * s.weightKg, 0)),
+    };
+  };
+  const previousTime = (exercise) => {
+    const key = exerciseKey(exercise);
+    for (let i = history.length - 1; i >= 0; i--) {
+      const past = history[i];
+      if (past.date >= session.date) continue;
+      const found = (past.exercises || []).find(
+        (e) => !e.isWarmup && workSets(e).length && exerciseKey(e) === key,
+      );
+      if (!found) continue;
+      const position = finishedInOrder(past).indexOf(found);
+      return {
+        data: dateKey(past.date),
+        posicao: position < 0 ? null : position + 1,
+        ...summary(found),
+        percepcao: normalizeEffort(found.perceivedEffort),
+      };
+    }
+    return null;
+  };
+  return ordered.map((e, index) => {
+    const atual = summary(e);
+    const anterior = previousTime(e);
+    const partner = e.biSetWith && ordered.find((o) => o.exerciseId === e.biSetWith);
+    return {
+      posicao: index + 1,
+      nome: e.exerciseName,
+      categoria: e.category || null,
+      ...(e.cargaPorLado && { cargaPorLado: true }),
+      ...(e.pesoCorporal && { pesoCorporal: true }),
+      ...(partner && { biSetCom: partner.exerciseName }),
+      ...atual,
+      percepcao: normalizeEffort(e.perceivedEffort),
+      vezAnterior: anterior,
+      ...(anterior && {
+        variacaoRepeticoesPercentual: percentChange(atual.repeticoes, anterior.repeticoes),
+        variacaoVolumePercentual: percentChange(atual.volumeKg, anterior.volumeKg),
+      }),
+    };
+  });
+}
+
 function percentChange(current, previous) {
   if (!previous) return null;
   return round(((current - previous) / previous) * 100);
@@ -399,6 +463,7 @@ function computePeriodMetrics({ sessions, events = [], range, previousRange, pro
         s.startAt && s.endAt ? Math.round((s.endAt - s.startAt) / 60000) : null,
       ...periodTotals([s]),
       ...(cardioEntries(s).length && { cardio: cardioEntries(s).map(({ date, ...e }) => e) }),
+      ordemDeTermino: finishOrder(s, history),
     })),
     cardio: cardioSummary(current, profile),
     ...(perfil && { perfil }),
